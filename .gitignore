@@ -1,0 +1,5 @@
+shell
+*.o
+.DS_Store
+.vscode/
+*.swp
