@@ -4,21 +4,16 @@ ICT374 Assignment 2 – Design and implementation of a Unix shell and a client-s
 
 ## Project Overview
 
-This project consists of two parts.
+This project consists of two parts that together implement a Unix shell and a client-server remote shell system in C.
 
 ### Part A – Simple Unix Shell
 
-Design and implement a Unix shell in C that supports:
+Design and implement a Unix shell that supports:
 
 - Simple command execution
-- Built-in commands
-  - `prompt`
-  - `pwd`
-  - `cd`
-  - `history`
-  - `exit`
+- Built-in commands (`prompt`, `pwd`, `cd`, `history`, `exit`)
 - Wildcard expansion (`*`, `?`)
-- Input, output and error redirection (`<`, `>`, `2>`)
+- Standard input, output and error redirection (`<`, `>`, `2>`)
 - Shell pipelines (`|`)
 - Background execution (`&`)
 - Sequential execution (`;`)
@@ -28,17 +23,15 @@ Design and implement a Unix shell in C that supports:
 
 ### Part B – Remote Shell
 
-Design and implement a client-server application that provides remote shell sessions over a network.
+Design and implement a client-server application that enables remote shell sessions over a network.
 
-Features include:
+The implementation includes:
 
-- Custom client and server
-- Protocol specification
+- Client and server programs
+- Custom communication protocol
 - User authentication
-- Multiple concurrent clients
-- Remote execution using the shell developed in Part A
-
----
+- Support for multiple concurrent clients
+- Remote command execution using the shell developed in Part A
 
 ## Repository Structure
 
