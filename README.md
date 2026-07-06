@@ -1,0 +1,89 @@
+# ICT374Assignment2
+
+ICT374 Assignment 2 – Design and implementation of a Unix shell and a client-server remote shell system in C.
+
+## Project Overview
+
+This project consists of two parts:
+
+### Part A – Simple Unix Shell
+
+Design and implement a Unix shell in C that supports:
+
+- Simple command execution
+- Built-in commands
+  - `prompt`
+  - `pwd`
+  - `cd`
+  - `history`
+  - `exit`
+- Wildcard expansion (`*`, `?`)
+- Input, output and error redirection (`<`, `>`, `2>`)
+- Shell pipelines (`|`)
+- Background execution (`&`)
+- Sequential execution (`;`)
+- Command history (`history`, `!!`, `!n`, `!string`)
+- Environment inheritance
+- Signal handling (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`)
+
+---
+
+### Part B – Remote Shell
+
+Design and implement a client-server application that provides remote shell sessions over a network.
+
+Features include:
+
+- Custom client and server
+- Protocol specification
+- User authentication
+- Multiple concurrent clients
+- Remote execution using the shell developed in Part A
+
+---
+
+## Repository Structure
+
+```
+ICT374Assignment2/
+├── README.md
+├── .gitignore
+├── shell.c
+└── (additional source and header files)
+```
+
+---
+
+## Build
+
+```bash
+gcc shell.c -o shell
+```
+
+## Run
+
+```bash
+./shell
+```
+
+---
+
+## Team Members
+
+- Kirsten Fernando
+- Narayanasamy Senthilkumar Mamadhaeysri
+
+---
+
+## Repository Purpose
+
+This repository is used for:
+
+- Source code management
+- Version control
+- Team collaboration
+- Assignment development and documentation
+
+---
+
+*This is a private repository created for ICT374 Assignment 2.*
