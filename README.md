@@ -44,13 +44,13 @@ Features include:
 
 ## Repository Structure
 
-```
-ICT374Assignment2/
-├── README.md
-├── .gitignore
-├── shell.c
-└── (additional source and header files)
-```
+| File | Description |
+|------|-------------|
+| `README.md` | Project overview, repository information, and build instructions. |
+| `CHANGELOG.md` | Records major development milestones and implemented features throughout the project. |
+| `.gitignore` | Specifies files and directories excluded from version control. |
+| `shell.c` | Main source file containing the shell implementation. |
+| *(Additional source and header files)* | Added as the project develops. |
 
 ---
 
