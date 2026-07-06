@@ -70,7 +70,7 @@ gcc shell.c -o shell
 
 ## Team Members
 
-- Kirsten Fernando
+- Fernando Kirsten Mae Chan
 - Narayanasamy Senthilkumar Mamadhaeysri
 
 ---
