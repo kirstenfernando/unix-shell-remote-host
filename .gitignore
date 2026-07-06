@@ -1,5 +1,19 @@
+# Compiled executable
 shell
+
+# Object files
 *.o
+
+# Test files
+input.txt
+output.txt
+error.txt
+
+# macOS
 .DS_Store
+
+# VS Code
 .vscode/
+
+# Vim
 *.swp
