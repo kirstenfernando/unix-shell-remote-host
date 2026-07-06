@@ -45,6 +45,8 @@ void execute_command(struct Command *command);
 void handle_sigchld(int signal);
 
 void redirect_streams(struct Command *command);
+void execute_pipeline(struct Command commands[], int start, int command_count);
+void execute_commands(struct Command commands[], int command_count, char prompt[]);
 
 int parse_line(char line[], struct Command commands[]);
 
@@ -104,10 +106,11 @@ int is_operator(char *token)
     return strcmp(token, "<") == 0 ||
            strcmp(token, ">") == 0 ||
            strcmp(token, "2>") == 0 ||
-           strcmp(token, "&") == 0;
+           strcmp(token, "&") == 0 ||
+           strcmp(token, "|") == 0;
 }
 
-/* handle <, >, 2> and & */
+/* handle <, >, 2>, & and | */
 void parse_operator(struct Command *command, char *token, char **next_token)
 {
     if (strcmp(token, "<") == 0)
@@ -125,6 +128,10 @@ void parse_operator(struct Command *command, char *token, char **next_token)
     else if (strcmp(token, "&") == 0)
     {
         command->suffix = '&';
+    }
+    else if (strcmp(token, "|") == 0)
+    {
+        command->suffix = '|';
     }
 }
 
@@ -315,33 +322,149 @@ void handle_sigchld(int signal)
 }
 
 /* parse full input line */
-/* parse full input line */
-/* parse full input line */
 int parse_line(char line[], struct Command commands[])
 {
     int command_count = 0;
-    char *saveptr;
-    char *command_text = strtok_r(line, ";", &saveptr);
 
-    while (command_text != NULL && command_count < MAX_COMMANDS)
+    char *save_semi;
+    char *line_part = strtok_r(line, ";", &save_semi);
+
+    while (line_part != NULL && command_count < MAX_COMMANDS)
     {
-        /* skip leading spaces */
-        while (*command_text == ' ')
+        char *save_pipe;
+        char *command_text = strtok_r(line_part, "|", &save_pipe);
+
+        while (command_text != NULL && command_count < MAX_COMMANDS)
         {
-            command_text++;
+            while (*command_text == ' ')
+            {
+                command_text++;
+            }
+
+            parse_command(command_text, &commands[command_count]);
+
+            command_text = strtok_r(NULL, "|", &save_pipe);
+
+            if (commands[command_count].command != NULL)
+            {
+                if (command_text != NULL)
+                {
+                    commands[command_count].suffix = '|';
+                }
+
+                command_count++;
+            }
         }
 
-        parse_command(command_text, &commands[command_count]);
-
-        if (commands[command_count].command != NULL)
-        {
-            command_count++;
-        }
-
-        command_text = strtok_r(NULL, ";", &saveptr);
+        line_part = strtok_r(NULL, ";", &save_semi);
     }
 
     return command_count;
+}
+
+/* run commands connected by pipes */
+void execute_pipeline(struct Command commands[], int start, int command_count)
+{
+    int end = start;
+
+    while (end < command_count - 1 && commands[end].suffix == '|')
+    {
+        end++;
+    }
+
+    int total_commands = end - start + 1;
+    int pipe_fd[MAX_COMMANDS - 1][2];
+    pid_t pid;
+
+    for (int i = 0; i < total_commands - 1; i++)
+    {
+        if (pipe(pipe_fd[i]) < 0)
+        {
+            perror("pipe");
+            return;
+        }
+    }
+
+    for (int i = 0; i < total_commands; i++)
+    {
+        pid = fork();
+
+        if (pid < 0)
+        {
+            perror("fork");
+            return;
+        }
+
+        if (pid == 0)
+        {
+            /* connect stdin to previous pipe */
+            if (i > 0)
+            {
+                dup2(pipe_fd[i - 1][0], STDIN_FILENO);
+            }
+
+            /* connect stdout to next pipe */
+            if (i < total_commands - 1)
+            {
+                dup2(pipe_fd[i][1], STDOUT_FILENO);
+            }
+
+            /* close all pipe ends */
+            for (int j = 0; j < total_commands - 1; j++)
+            {
+                close(pipe_fd[j][0]);
+                close(pipe_fd[j][1]);
+            }
+
+            redirect_streams(&commands[start + i]);
+
+            execvp(commands[start + i].command, commands[start + i].args);
+            perror("execvp");
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    /* parent closes all pipe ends */
+    for (int i = 0; i < total_commands - 1; i++)
+    {
+        close(pipe_fd[i][0]);
+        close(pipe_fd[i][1]);
+    }
+
+    /* parent waits for all children */
+    for (int i = 0; i < total_commands; i++)
+    {
+        wait(NULL);
+    }
+}
+
+/* run parsed commands */
+void execute_commands(struct Command commands[], int command_count, char prompt[])
+{
+    for (int i = 0; i < command_count; i++)
+    {
+        if (commands[i].suffix == '|' && i + 1 < command_count)
+        {
+            int end = i;
+
+            while (end < command_count - 1 && commands[end].suffix == '|')
+            {
+                end++;
+            }
+
+            execute_pipeline(commands, i, command_count);
+
+            i = end;
+            continue;
+        }
+
+        if (run_builtin(&commands[i], prompt))
+        {
+            continue;
+        }
+
+        execute_command(&commands[i]);
+    }
 }
 
 /* main shell loop */
@@ -367,15 +490,7 @@ int main(void)
 
         int command_count = parse_line(line, commands);
 
-        for (int i = 0; i < command_count; i++)
-        {
-            if (run_builtin(&commands[i], prompt))
-            {
-                continue;
-            }
-
-            execute_command(&commands[i]);
-        }
+        execute_commands(commands, command_count, prompt);
     }
 
     return 0;
