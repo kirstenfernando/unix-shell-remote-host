@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <glob.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -47,6 +48,8 @@ void handle_sigchld(int signal);
 void redirect_streams(struct Command *command);
 void execute_pipeline(struct Command commands[], int start, int command_count);
 void execute_commands(struct Command commands[], int command_count, char prompt[]);
+
+void expand_wildcards(struct Command *command);
 
 int parse_line(char line[], struct Command commands[]);
 
@@ -290,6 +293,7 @@ void execute_command(struct Command *command)
     {
         /* redirect stdin */
         redirect_streams(command);
+        expand_wildcards(command);
 
         execvp(command->command, command->args);
         perror("execvp");
@@ -417,6 +421,8 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
             }
 
             redirect_streams(&commands[start + i]);
+            expand_wildcards(&commands[start + 1]);
+
 
             execvp(commands[start + i].command, commands[start + i].args);
             perror("execvp");
@@ -436,6 +442,49 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
     {
         wait(NULL);
     }
+}
+
+/* expand * and ? in arguments */
+void expand_wildcards(struct Command *command)
+{
+    char *new_args[MAX_ARGS];
+    int new_argc = 0;
+
+    for (int i = 0; command->args[i] != NULL && new_argc < MAX_ARGS - 1; i++)
+    {
+        if (strchr(command->args[i], '*') != NULL || strchr(command->args[i], '?') != NULL)
+        {
+            glob_t matches;
+
+            if (glob(command->args[i], 0, NULL, &matches) == 0)
+            {
+                for (size_t j = 0; j < matches.gl_pathc && new_argc < MAX_ARGS - 1; j++)
+                {
+                    new_args[new_argc] = matches.gl_pathv[j];
+                    new_argc++;
+                }
+            }
+            else
+            {
+                new_args[new_argc] = command->args[i];
+                new_argc++;
+            }
+        }
+        else
+        {
+            new_args[new_argc] = command->args[i];
+            new_argc++;
+        }
+    }
+
+    new_args[new_argc] = NULL;
+
+    for (int i = 0; i <= new_argc; i++)
+    {
+        command->args[i] = new_args[i];
+    }
+
+    command->argc = new_argc;
 }
 
 /* run parsed commands */
