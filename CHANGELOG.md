@@ -56,3 +56,19 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Extended `parse_line()` to support pipeline-separated commands.
 - Refactored `main()` to delegate command execution through `execute_commands()`.
 - Improved command execution flow and code organisation.
+
+---
+
+## v0.4.0 — Wildcard Support
+
+### Added
+
+- Added support for wildcard matching using the `glob()` library.
+- Added `expand_wildcards()` to process arguments containing `*` or `?`.
+- Added support for commands such as `ls *.c` and other filename pattern matching.
+
+### Changed
+
+- Updated external command execution to expand wildcard arguments before calling `execvp()`.
+- Updated pipeline execution to correctly handle wildcard arguments within piped commands.
+- Improved argument processing after wildcard matching.
