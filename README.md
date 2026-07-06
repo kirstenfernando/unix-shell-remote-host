@@ -4,21 +4,16 @@ ICT374 Assignment 2 – Design and implementation of a Unix shell and a client-s
 
 ## Project Overview
 
-This project consists of two parts:
+This project consists of two parts that together implement a Unix shell and a client-server remote shell system in C.
 
 ### Part A – Simple Unix Shell
 
-Design and implement a Unix shell in C that supports:
+Design and implement a Unix shell that supports:
 
 - Simple command execution
-- Built-in commands
-  - `prompt`
-  - `pwd`
-  - `cd`
-  - `history`
-  - `exit`
+- Built-in commands (`prompt`, `pwd`, `cd`, `history`, `exit`)
 - Wildcard expansion (`*`, `?`)
-- Input, output and error redirection (`<`, `>`, `2>`)
+- Standard input, output and error redirection (`<`, `>`, `2>`)
 - Shell pipelines (`|`)
 - Background execution (`&`)
 - Sequential execution (`;`)
@@ -26,41 +21,43 @@ Design and implement a Unix shell in C that supports:
 - Environment inheritance
 - Signal handling (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`)
 
----
-
 ### Part B – Remote Shell
 
-Design and implement a client-server application that provides remote shell sessions over a network.
+Design and implement a client-server application that enables remote shell sessions over a network.
 
-Features include:
+The implementation includes:
 
-- Custom client and server
-- Protocol specification
+- Client and server programs
+- Custom communication protocol
 - User authentication
-- Multiple concurrent clients
-- Remote execution using the shell developed in Part A
-
----
+- Support for multiple concurrent clients
+- Remote command execution using the shell developed in Part A
 
 ## Repository Structure
 
-```
-ICT374Assignment2/
-├── README.md
-├── .gitignore
-├── shell.c
-└── (additional source and header files)
-```
+| File | Description |
+|------|-------------|
+| `README.md` | Project overview, repository information and build instructions. |
+| `CHANGELOG.md` | Records development milestones and implemented features throughout the project. |
+| `.gitignore` | Specifies files and directories excluded from version control. |
+| `shell.c` | Main source file containing the shell implementation. |
+| *(Additional source and header files)* | Added as the project develops. |
 
 ---
 
 ## Build
 
+Compile the shell using:
+
 ```bash
 gcc shell.c -o shell
 ```
 
+---
+
 ## Run
+
+Execute the shell using:
 
 ```bash
 ./shell
@@ -68,10 +65,9 @@ gcc shell.c -o shell
 
 ---
 
-## Team Members
+## Changelog
 
-- Kirsten Fernando
-- Narayanasamy Senthilkumar Mamadhaeysri
+Development progress and implemented features are recorded in `CHANGELOG.md`.
 
 ---
 
@@ -83,6 +79,13 @@ This repository is used for:
 - Version control
 - Team collaboration
 - Assignment development and documentation
+
+---
+
+## Team Members
+
+- Fernando Kirsten Mae Chan
+- Narayanasamy Senthilkumar Mamadhaeysri
 
 ---
 
