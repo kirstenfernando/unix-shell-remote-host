@@ -6,7 +6,7 @@ shell
 
 # Test files
 input.txt
-output.txt
+out.txt
 error.txt
 
 # macOS
