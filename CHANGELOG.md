@@ -1,44 +1,58 @@
 # Changelog
 
-All notable changes made throughout the development of the ICT374 Assignment 2 project are documented here.
+Major development milestones and implemented features for the ICT374 Assignment 2 project.
 
 ---
 
-## 2026-07-06
+## v0.1.0 — Repository Setup
 
-### Initial Repository Setup
+### Added
 
 - Created private GitHub repository.
-- Added `README.md`.
+- Added `README.md` with project overview and build instructions.
+- Added `CHANGELOG.md` to document project development.
 - Configured Git version control.
 - Added `.gitignore` for generated files.
 
-### Parser and Command Structure
+---
 
-- Added `MAX_COMMANDS` to support multiple commands in one input line.
-- Added `get_filename()` to reduce repeated redirection parsing.
+## v0.2.0 — Redirection, Background and Sequential Execution
+
+### Added
+
+- `MAX_COMMANDS` constant to support multiple commands in one input line.
+- `error_file` field to `struct Command`.
+- Support for standard error redirection (`2>`).
+- `redirect_streams()` to handle standard input, output and error redirection.
+- Background execution using `&`.
+- `SIGCHLD` handler to clean up completed background child processes.
+- `parse_line()` to support sequential command execution using `;`.
+
+### Changed
+
+- Added `get_filename()` to simplify redirection parsing.
 - Added `is_operator()` to identify shell operators.
 - Added `parse_operator()` to separate operator handling from `parse_command()`.
-- Refactored `parse_command()` for readability.
+- Refactored `parse_command()` for improved readability and maintainability.
+- Updated `execute_command()` to perform stream redirection before `execvp()`.
+- Updated `main()` to process multiple commands from a single input line.
+- Added comments describing constants, structures and major functions.
 
-### Redirection
+---
 
-- Added `error_file` to `struct Command`.
-- Added support for standard error redirection using `2>`.
-- Added `redirect_streams()` for `<`, `>` and `2>` handling.
-- Updated `execute_command()` to call `redirect_streams()` before `execvp()`.
+## v0.3.0 — Pipeline Execution
 
-### Background and Sequential Execution
+### Added
 
-- Added background execution using `&`.
-- Added `SIGCHLD` handler to clean up background child processes.
-- Added `parse_line()` to split input lines by `;`.
-- Updated `main()` to process multiple commands from one input line.
+- Support for the pipeline operator (`|`).
+- `execute_pipeline()` for multi-process pipeline execution.
+- `execute_commands()` to centralise command execution.
+- Support for multi-stage shell pipelines.
 
-### Pipeline Support
+### Changed
 
-- Added support for the pipe operator `|`.
-- Added `execute_pipeline()` for pipeline execution.
-- Used `pipe()`, `dup2()` and `close()` to connect commands.
-- Added `execute_commands()` to manage normal commands and pipelines.
-- Refactored `main()` to keep execution logic in helper functions.
+- Updated `is_operator()` to recognise the pipeline operator.
+- Updated `parse_operator()` to process pipeline operators.
+- Extended `parse_line()` to support pipeline-separated commands.
+- Refactored `main()` to delegate command execution through `execute_commands()`.
+- Improved command execution flow and code organisation.
