@@ -1,46 +1,89 @@
 # ICT374Assignment2
 
-ICT374 Assignment 2 shell implementation and documentation for group development.
+ICT374 Assignment 2 – Design and implementation of a Unix shell and a client-server remote shell system in C.
 
-## Project
+## Project Overview
 
-This repository contains the implementation of a simple shell program written in C for ICT374 Assignment 2.
+This project consists of two parts:
 
-## Members
+### Part A – Simple Unix Shell
 
-- Kirsten Fernando
-- Narayanasamy Senthilkumar Mamadhaeysri
+Design and implement a Unix shell in C that supports:
+
+- Simple command execution
+- Built-in commands
+  - `prompt`
+  - `pwd`
+  - `cd`
+  - `history`
+  - `exit`
+- Wildcard expansion (`*`, `?`)
+- Input, output and error redirection (`<`, `>`, `2>`)
+- Shell pipelines (`|`)
+- Background execution (`&`)
+- Sequential execution (`;`)
+- Command history (`history`, `!!`, `!n`, `!string`)
+- Environment inheritance
+- Signal handling (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`)
+
+---
+
+### Part B – Remote Shell
+
+Design and implement a client-server application that provides remote shell sessions over a network.
+
+Features include:
+
+- Custom client and server
+- Protocol specification
+- User authentication
+- Multiple concurrent clients
+- Remote execution using the shell developed in Part A
+
+---
 
 ## Repository Structure
 
 ```
 ICT374Assignment2/
-├── shell.c
 ├── README.md
-└── (additional source files will be added as the project progresses)
+├── .gitignore
+├── shell.c
+└── (additional source and header files)
 ```
 
-## Compilation
+---
+
+## Build
 
 ```bash
 gcc shell.c -o shell
 ```
 
-## Running
+## Run
 
 ```bash
 ./shell
 ```
 
-## Purpose
+---
+
+## Team Members
+
+- Kirsten Fernando
+- Narayanasamy Senthilkumar Mamadhaeysri
+
+---
+
+## Repository Purpose
 
 This repository is used for:
 
 - Source code management
 - Version control
-- Group collaboration
-- Assignment documentation
+- Team collaboration
+- Assignment development and documentation
 
-## Notes
+---
 
-This is a private repository created for ICT374 Assignment 2.
+*This is a private repository created for ICT374 Assignment 2.*
