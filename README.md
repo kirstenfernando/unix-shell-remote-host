@@ -26,8 +26,6 @@ Design and implement a Unix shell in C that supports:
 - Environment inheritance
 - Signal handling (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`)
 
----
-
 ### Part B – Remote Shell
 
 Design and implement a client-server application that provides remote shell sessions over a network.
