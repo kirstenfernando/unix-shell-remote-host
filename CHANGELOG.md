@@ -26,7 +26,7 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - `redirect_streams()` to handle standard input, output and error redirection.
 - Background execution using `&`.
 - `SIGCHLD` handler to clean up completed background child processes.
-- `parse_line()` to support sequential command execution using `;`.
+- Added `parse_line()` to parse multiple commands separated by `;` and `|`.
 
 ### Changed
 
@@ -44,7 +44,7 @@ Major development milestones and implemented features for the ICT374 Assignment 
 
 ### Added
 
-- Support for the pipeline operator (`|`).
+- Added Support for multi-stage command pipelines using the `|` operator.
 - `execute_pipeline()` for multi-process pipeline execution.
 - `execute_commands()` to centralise command execution.
 - Support for multi-stage shell pipelines.
@@ -83,6 +83,7 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Added `show_history()` to display the command history using the `history` built-in command.
 - Added support for storing up to `MAX_HISTORY` commands.
 - Added automatic removal of the oldest command when the history buffer reaches its maximum capacity.
+- Added `MAX_HISTORY` constant to define the maximum number of stored history commands.
 
 ### Changed
 
@@ -104,6 +105,9 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Added `read_line()` to read terminal input character by character.
 - Added Up Arrow and Down Arrow navigation through command history.
 - Added Backspace handling while typing commands.
+- Added support for quoted strings using single (`''`) and double (`""`) quotation marks.
+- Added support for escaped characters using the backslash (`\`) escape character.
+- Added helper functions `process_token()`, `check_redirect_error()` and `is_whitespace()` to improve parser cohesion and reduce duplicated logic.
 - Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z`.
 - Added a `Makefile` to simplify project compilation.
 - Added the `all` target to build the shell executable.
@@ -114,5 +118,10 @@ Major development milestones and implemented features for the ICT374 Assignment 
 
 - Updated `main()` to process recalled history commands before parsing.
 - Updated the shell loop to use `read_line()` instead of `fgets()`.
-- Updated terminal input handling using `termios`.
+- Updated terminal input handling using the `termios` library to support character-by-character input.
+- Refactored command parsing to support quoted strings and escaped characters.
+- Replaced redirect state magic numbers with the `RedirectState` enumeration.
+- Refactored parser logic to improve cohesion by separating token parsing from token processing.
+- Improved signal handling to correctly recover from interrupted system calls (`EINTR`).
 - Improved command history integration with the shell prompt.
+- Improved overall parser readability and maintainability without changing its behaviour.
