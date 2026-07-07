@@ -40,8 +40,9 @@ The implementation includes:
 | `README.md` | Project overview, repository information and build instructions. |
 | `CHANGELOG.md` | Records development milestones and implemented features throughout the project. |
 | `.gitignore` | Specifies files and directories excluded from version control. |
+| `Makefile` | Automates project compilation and cleanup using the `make` utility. |
 | `shell.c` | Main source file containing the shell implementation. |
-| *(Additional source and header files)* | Added as the project develops. |
+| *(Additional source, header and project files)* | Added as the project develops. |
 
 ---
 
