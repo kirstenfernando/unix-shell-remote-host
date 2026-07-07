@@ -44,7 +44,7 @@ Major development milestones and implemented features for the ICT374 Assignment 
 
 ### Added
 
-- Added Support for multi-stage command pipelines using the `|` operator.
+- Added support for multi-stage command pipelines using the `|` operator.
 - `execute_pipeline()` for multi-process pipeline execution.
 - `execute_commands()` to centralise command execution.
 - Support for multi-stage shell pipelines.
