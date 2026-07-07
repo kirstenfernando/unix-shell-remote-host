@@ -4,10 +4,13 @@ shell
 # Object files
 *.o
 
-# Test files
+# Generated test/output files
 input.txt
 out.txt
 error.txt
+test.txt
+abc
+abc.txt
 
 # macOS
 .DS_Store

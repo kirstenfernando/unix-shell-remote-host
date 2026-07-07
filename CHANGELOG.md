@@ -88,3 +88,31 @@ Major development milestones and implemented features for the ICT374 Assignment 
 
 - Updated the shell to record each valid command entered by the user.
 - Integrated the `history` built-in command into the shell's command execution flow.
+---
+
+## v0.6.0 — History Recall, Signal Handling and Makefile
+
+### Added
+
+- Added support for recalling the last command using `!!`.
+- Added support for recalling a command by history number using `!n`.
+- Added support for recalling the most recent command matching a prefix using `!string`.
+- Added `recall_history()` to copy a selected history command back into the input line.
+- Added `recall_last_command()` for `!!` command recall.
+- Added `recall_number_command()` for numbered history recall.
+- Added `recall_prefix_command()` for prefix-based history recall.
+- Added `read_line()` to read terminal input character by character.
+- Added Up Arrow and Down Arrow navigation through command history.
+- Added Backspace handling while typing commands.
+- Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z`.
+- Added a `Makefile` to simplify project compilation.
+- Added the `all` target to build the shell executable.
+- Added the `clean` target to remove the executable and object files.
+- Defined compiler configuration using `CC`, `CFLAGS`, `TARGET` and `SRC`.
+
+### Changed
+
+- Updated `main()` to process recalled history commands before parsing.
+- Updated the shell loop to use `read_line()` instead of `fgets()`.
+- Updated terminal input handling using `termios`.
+- Improved command history integration with the shell prompt.

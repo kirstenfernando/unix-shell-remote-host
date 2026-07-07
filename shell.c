@@ -4,6 +4,8 @@
 #include <unistd.h>
 #include <signal.h>
 #include <glob.h>
+#include <errno.h>
+#include <termios.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -14,6 +16,8 @@
 #define MAX_PATH 1024
 #define MAX_COMMANDS 100
 #define MAX_HISTORY 100
+
+char *current_prompt = NULL;
 
 /* stores one command */
 struct Command
@@ -27,6 +31,14 @@ struct Command
 
     char *error_file;               /* error output file */	
     char suffix;                   /* normal or background */
+};
+
+enum RedirectState
+{
+    REDIRECT_NONE,
+    REDIRECT_INPUT,
+    REDIRECT_OUTPUT,
+    REDIRECT_ERROR
 };
 
 /* function list */
@@ -56,8 +68,21 @@ void expand_wildcards(struct Command *command);
 /* 2d array */
 void add_history(char history[][MAX_LINE], int *history_count, char line[]);
 void show_history(char history[][MAX_LINE], int history_count);
+int recall_last_command(char history[][MAX_LINE], int history_count, char line[]);
+int recall_prefix_command(char history[][MAX_LINE], int history_count, char line[]);
+int recall_history(char history[][MAX_LINE], int index, char line[]);
+int recall_number_command(char history[][MAX_LINE], int history_count, char line[]);
 
 int parse_line(char line[], struct Command commands[]);
+
+/* signals */
+void ignore_signal(int signal);
+
+int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], int history_count);
+
+int is_whitespace(char c);
+void process_token(struct Command *command, char *token, enum RedirectState *pending_redirect);
+void check_redirect_error(enum RedirectState pending_redirect);
 
 /* reset a Command structure before parsing a new line */
 void init_command(struct Command *command)
@@ -144,26 +169,178 @@ void parse_operator(struct Command *command, char *token, char **next_token)
     }
 }
 
+/* check space or tab */
+int is_whitespace(char c)
+{
+    return c == ' ' || c == '\t';
+}
+
+/* process one completed token */
+void process_token(struct Command *command, char *token, enum RedirectState *pending_redirect)
+{
+    if (*pending_redirect == REDIRECT_INPUT)
+    {
+        command->input_file = token;
+        *pending_redirect = REDIRECT_NONE;
+    }
+    else if (*pending_redirect == REDIRECT_OUTPUT)
+    {
+        command->output_file = token;
+        *pending_redirect = REDIRECT_NONE;
+    }
+    else if (*pending_redirect == REDIRECT_ERROR)
+    {
+        command->error_file = token;
+        *pending_redirect = REDIRECT_NONE;
+    }
+    else if (strcmp(token, "<") == 0)
+    {
+        *pending_redirect = REDIRECT_INPUT;
+    }
+    else if (strcmp(token, ">") == 0)
+    {
+        *pending_redirect = REDIRECT_OUTPUT;
+    }
+    else if (strcmp(token, "2>") == 0)
+    {
+        *pending_redirect = REDIRECT_ERROR;
+    }
+    else if (strcmp(token, "&") == 0)
+    {
+        command->suffix = '&';
+    }
+    else
+    {
+        add_argument(command, token);
+    }
+}
+
+/* check missing redirection file */
+void check_redirect_error(enum RedirectState pending_redirect)
+{
+    if (pending_redirect == REDIRECT_INPUT)
+    {
+        fprintf(stderr, "missing input file\n");
+    }
+    else if (pending_redirect == REDIRECT_OUTPUT)
+    {
+        fprintf(stderr, "missing output file\n");
+    }
+    else if (pending_redirect == REDIRECT_ERROR)
+    {
+        fprintf(stderr, "missing error file\n");
+    }
+}
+
 /* convert the input line into a command structure */
 void parse_command(char line[], struct Command *command)
 {
     init_command(command);
 
-    char *token = strtok(line, " ");
+    char *read = line;
+    char *write = line;
+    enum RedirectState pending_redirect = REDIRECT_NONE;
 
-    while (token != NULL)
+    while (*read != '\0')
     {
-        if (is_operator(token))
+        while (is_whitespace(*read))
         {
-            parse_operator(command, token, &token);
-        }
-        else
-        {
-            add_argument(command, token);
+            read++;
         }
 
-        token = strtok(NULL, " ");
+        if (*read == '\0')
+        {
+            break;
+        }
+
+        char *token_start = write;
+        char quote = '\0';
+        int escaped = 0;
+
+        while (*read != '\0')
+        {
+            char c = *read;
+
+            if (escaped)
+            {
+                *write++ = c;
+                escaped = 0;
+                read++;
+                continue;
+            }
+
+            if (c == '\\')
+            {
+                escaped = 1;
+                read++;
+                continue;
+            }
+
+            if (quote != '\0')
+            {
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+                else
+                {
+                    *write++ = c;
+                }
+
+                read++;
+                continue;
+            }
+
+            if (c == '"' || c == '\'')
+            {
+                quote = c;
+                read++;
+                continue;
+            }
+
+            if (is_whitespace(c))
+            {
+                break;
+            }
+
+            if (write == token_start && c == '2' && *(read + 1) == '>')
+            {
+                *write++ = '2';
+                *write++ = '>';
+                read += 2;
+                break;
+            }
+
+            if (write == token_start && (c == '<' || c == '>' || c == '&'))
+            {
+                *write++ = c;
+                read++;
+                break;
+            }
+
+            if (c == '<' || c == '>' || c == '&')
+            {
+                break;
+            }
+
+            *write++ = c;
+            read++;
+        }
+
+        while (is_whitespace(*read))
+        {
+            read++;
+        }
+
+        *write++ = '\0';
+
+        if (token_start[0] != '\0')
+        {
+            process_token(command, token_start, &pending_redirect);
+        }
     }
+
+    check_redirect_error(pending_redirect);
 }
 
 /* pwd command */
@@ -207,10 +384,11 @@ void builtin_prompt(struct Command *command, char prompt[])
     {
         strncpy(prompt, command->args[1], MAX_PROMPT - 1);
         prompt[MAX_PROMPT - 1] = '\0';
+        current_prompt = prompt;
     }
     else
     {
-        printf("Usage: prompt name\n");
+        printf("usage: prompt name\n");
     }
 }
 
@@ -563,30 +741,235 @@ void show_history(char history[][MAX_LINE], int history_count)
     }
 }
 
+/* recall command at index */
+int recall_history(char history[][MAX_LINE], int index, char line[])
+{
+    if (index < 0)
+    {
+        printf("no commands in history\n");
+        return 0;
+    }
+
+    strcpy(line, history[index]);
+    printf("%s\n", line);
+
+    return 1;
+}
+
+/* recall last command */
+int recall_last_command(char history[][MAX_LINE], int history_count, char line[])
+{
+    if (history_count == 0)
+    {
+        printf("no commands in history\n");
+        return 0;
+    }
+
+    return recall_history(history, history_count - 1, line);
+}
+
+/* recall command by prefix */
+int recall_prefix_command(char history[][MAX_LINE], int history_count, char line[])
+{
+    char *prefix = line + 1;
+
+    for (int i = history_count - 1; i >= 0; i--)
+    {
+        if (strncmp(history[i], prefix, strlen(prefix)) == 0)
+        {
+            return recall_history(history, i, line);
+        }
+    }
+
+    printf("no matching command found\n");
+    return 0;
+}
+
+/* recall command by number */
+int recall_number_command(char history[][MAX_LINE], int history_count, char line[])
+{
+    int number = atoi(line + 1);
+    int index = number - 1;
+
+    if (number <= 0 || index >= history_count)
+    {
+        printf("no such command in history\n");
+        return 0;
+    }
+
+    return recall_history(history, index, line);
+}
+
+/* ignore terminal signals */
+void ignore_signal(int signal)
+{
+    (void)signal;
+    printf("\n");
+    fflush(stdout);
+}
+
+/* read one line from the terminal */
+int read_line(char line[],
+              int size,
+              char prompt[],
+              char history[][MAX_LINE],
+              int history_count)
+{
+    (void)history;
+    (void)history_count;
+
+    struct termios old_term;
+    struct termios new_term;
+
+    tcgetattr(STDIN_FILENO, &old_term);
+    new_term = old_term;
+
+    new_term.c_lflag &= ~(ICANON | ECHO);
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &new_term);
+
+    printf("%s> ", prompt);
+    fflush(stdout);
+
+    int index = 0;
+    int ch;
+
+    int history_index = history_count;
+
+    while ((ch = getchar()) != '\n' && ch != EOF)
+    {
+        /* detect arrow keys */
+        if (ch == 27)
+        {
+            int ch1 = getchar();
+            int ch2 = getchar();
+
+            if (ch1 == '[')
+            {
+                if (ch2 == 'A')
+                {
+                    if (history_count > 0 && history_index > 0)
+                    {
+                        history_index--;
+
+                        strcpy(line, history[history_index]);
+                        index = strlen(line);
+
+                        printf("\r\033[K%s> %s", prompt, line);
+                        fflush(stdout);
+                    }
+                }
+
+                else if (ch2 == 'B')
+                {
+                    if (history_index < history_count - 1)
+                    {
+                        history_index++;
+
+                        strcpy(line, history[history_index]);
+                        index = strlen(line);
+
+                        printf("\r\033[K%s> %s", prompt, line);
+                        fflush(stdout);
+                    }
+                    else
+                    {
+                        history_index = history_count;
+                        index = 0;
+                        line[0] = '\0';
+
+                        printf("\r\033[K%s> ", prompt);
+                        fflush(stdout);
+                    }
+                }
+            }
+
+            continue;
+        }
+
+        /* backspace or delete */
+        if (ch == 127 || ch == 8)
+        {
+            if (index > 0)
+            {
+                index--;
+                line[index] = '\0';
+
+                printf("\b \b");
+                fflush(stdout);
+            }
+
+            continue;
+        }
+
+        if (index < size - 1)
+        {
+            line[index++] = ch;
+            putchar(ch);
+            fflush(stdout);
+        }
+    }
+
+    line[index] = '\0';
+
+    printf("\n");
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &old_term);
+
+    return ch != EOF;
+}
+
 /* main shell loop */
 int main(void)
 {
     char line[MAX_LINE];
     char prompt[MAX_PROMPT] = "shell";
+    struct Command commands[MAX_COMMANDS];
+
+    current_prompt = prompt;
     
     char history[MAX_HISTORY][MAX_LINE];
     int history_count = 0;
 
-    struct Command commands[MAX_COMMANDS];
-
     signal(SIGCHLD, handle_sigchld);
+    signal(SIGINT, ignore_signal);
+    signal(SIGQUIT, ignore_signal);
+    signal(SIGTSTP, ignore_signal);
 
     while (1)
     {
-        printf("%s> ", prompt);
-        fflush(stdout);
-
-        if (fgets(line, sizeof(line), stdin) == NULL)
+        if (!read_line(line, sizeof(line), prompt, history, history_count))
         {
             break;
         }
 
         line[strcspn(line, "\n")] = '\0';
+
+        if (strcmp(line, "!!") == 0)
+        {
+            if (!recall_last_command(history, history_count, line))
+            {
+                continue;
+            }
+        }
+
+        if (line[0] == '!' && strcmp(line, "!!") != 0)
+        {
+            if (line[1] >= '0' && line[1] <= '9')
+            {
+                if (!recall_number_command(history, history_count, line))
+                {
+                    continue;
+                }
+            }
+            else
+            {
+                if (!recall_prefix_command(history, history_count, line))
+                {
+                    continue;
+                }
+            }
+        }
 
         add_history(history, &history_count, line);
 
