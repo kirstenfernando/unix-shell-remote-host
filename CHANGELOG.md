@@ -111,7 +111,7 @@ First complete implementation of the Part A shell. This release completes all re
 - Added support for quoted strings using single (`''`) and double (`""`) quotation marks.
 - Added support for escaped characters using the backslash (`\`) escape character.
 - Added helper functions `process_token()`, `check_redirect_error()` and `is_whitespace()` to improve parser modularity, cohesion and reduce duplicated logic.
-- Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z` to prevent the shell from terminating unexepectedly.
+- Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z` to prevent the shell from terminating unexpectedly.
 - Added a `Makefile` to simplify project compilation.
 - Added the `all` target to build the shell executable.
 - Added the `clean` target to remove the executable and object files.

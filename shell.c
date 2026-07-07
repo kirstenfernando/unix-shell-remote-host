@@ -702,7 +702,6 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
             redirect_streams(&commands[start + i]);
             expand_wildcards(&commands[start + i]);
 
-
             execvp(commands[start + i].command, commands[start + i].args);
             perror("execvp");
             exit(EXIT_FAILURE);
@@ -877,9 +876,6 @@ int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], in
 
     return ch != EOF;
 }
-
-
-
 
 /* main shell loop */
 int main(void)
