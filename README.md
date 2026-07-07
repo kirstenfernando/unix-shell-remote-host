@@ -6,18 +6,20 @@ ICT374 Assignment 2 – Design and implementation of a Unix shell and a client-s
 
 This project consists of two parts that together implement a Unix shell and a client-server remote shell system in C.
 
-### Part A – Simple Unix Shell
+# Part A – Simple Unix Shell
 
 Design and implement a Unix shell that supports:
 
 - Simple command execution
 - Built-in commands (`prompt`, `pwd`, `cd`, `history`, `exit`)
 - Wildcard expansion (`*`, `?`)
+- Quoted strings and escaped characters
 - Standard input, output and error redirection (`<`, `>`, `2>`)
 - Shell pipelines (`|`)
 - Background execution (`&`)
 - Sequential execution (`;`)
 - Command history (`history`, `!!`, `!n`, `!string`)
+- Up Arrow and Down Arrow history navigation
 - Environment inheritance
 - Signal handling (`Ctrl+C`, `Ctrl+\`, `Ctrl+Z`)
 
@@ -41,7 +43,7 @@ The implementation includes:
 | `CHANGELOG.md` | Records development milestones and implemented features throughout the project. |
 | `.gitignore` | Specifies files and directories excluded from version control. |
 | `Makefile` | Automates project compilation and cleanup using the `make` utility. |
-| `shell.c` | Main source file containing the shell implementation. |
+| `shell.c` | Main source file containing the Part A shell implementation. |
 | *(Additional source, header and project files)* | Added as the project develops. |
 
 ---
@@ -51,7 +53,7 @@ The implementation includes:
 Compile the shell using:
 
 ```bash
-gcc shell.c -o shell
+make
 ```
 
 ---
@@ -68,7 +70,7 @@ Execute the shell using:
 
 ## Changelog
 
-Development progress and implemented features are recorded in `CHANGELOG.md`.
+Development milestones, implemented features and code refinements are documented in `CHANGELOG.md`.
 
 ---
 
@@ -79,7 +81,8 @@ This repository is used for:
 - Source code management
 - Version control
 - Team collaboration
-- Assignment development and documentation
+- Assignment development
+- Documentation and testing
 
 ---
 
