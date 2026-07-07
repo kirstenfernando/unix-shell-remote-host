@@ -91,7 +91,9 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Integrated the `history` built-in command into the shell's command execution flow.
 ---
 
-## v0.6.0 — History Recall, Signal Handling and Makefile
+## v1.0.0 — Complete Part A Shell Implementation 
+
+First complete implementation of the Part A shell. This release completes all required functionality specified for Part A.
 
 ### Added
 
@@ -102,13 +104,13 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Added `recall_last_command()` for `!!` command recall.
 - Added `recall_number_command()` for numbered history recall.
 - Added `recall_prefix_command()` for prefix-based history recall.
-- Added `read_line()` to read terminal input character by character.
+- Added `read_line()` to support character-by-character terminal input and command history navigation.
 - Added Up Arrow and Down Arrow navigation through command history.
 - Added Backspace handling while typing commands.
 - Added support for quoted strings using single (`''`) and double (`""`) quotation marks.
 - Added support for escaped characters using the backslash (`\`) escape character.
-- Added helper functions `process_token()`, `check_redirect_error()` and `is_whitespace()` to improve parser cohesion and reduce duplicated logic.
-- Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z`.
+- Added helper functions `process_token()`, `check_redirect_error()` and `is_whitespace()` to improve parser modularity, cohesion and reduce duplicated logic.
+- Added signal handling for `Ctrl+C`, `Ctrl+\` and `Ctrl+Z` to prevent the shell from terminating unexepectedly.
 - Added a `Makefile` to simplify project compilation.
 - Added the `all` target to build the shell executable.
 - Added the `clean` target to remove the executable and object files.
