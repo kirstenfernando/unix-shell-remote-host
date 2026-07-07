@@ -72,3 +72,19 @@ Major development milestones and implemented features for the ICT374 Assignment 
 - Updated external command execution to expand wildcard arguments before calling `execvp()`.
 - Updated pipeline execution to correctly handle wildcard arguments within piped commands.
 - Improved argument processing after wildcard matching.
+
+---
+
+## v0.5.0 — Command History
+
+### Added
+
+- Added `add_history()` to store previously executed commands.
+- Added `show_history()` to display the command history using the `history` built-in command.
+- Added support for storing up to `MAX_HISTORY` commands.
+- Added automatic removal of the oldest command when the history buffer reaches its maximum capacity.
+
+### Changed
+
+- Updated the shell to record each valid command entered by the user.
+- Integrated the `history` built-in command into the shell's command execution flow.

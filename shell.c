@@ -12,7 +12,8 @@
 #define MAX_ARGS 100
 #define MAX_PROMPT 100
 #define MAX_PATH 1024
-#define MAX_COMMANDS 20
+#define MAX_COMMANDS 100
+#define MAX_HISTORY 100
 
 /* stores one command */
 struct Command
@@ -40,16 +41,21 @@ void parse_command(char line[], struct Command *command);
 void builtin_pwd(void);
 void builtin_cd(struct Command *command);
 void builtin_prompt(struct Command *command, char prompt[]);
-int run_builtin(struct Command *command, char prompt[]);
+int run_builtin(struct Command *command, char prompt[], char history[][MAX_LINE], int history_count);
 
 void execute_command(struct Command *command);
 void handle_sigchld(int signal);
 
 void redirect_streams(struct Command *command);
 void execute_pipeline(struct Command commands[], int start, int command_count);
-void execute_commands(struct Command commands[], int command_count, char prompt[]);
+void execute_commands(struct Command commands[], int command_count, char prompt[], char history[][MAX_LINE], int history_count);
 
 void expand_wildcards(struct Command *command);
+
+
+/* 2d array */
+void add_history(char history[][MAX_LINE], int *history_count, char line[]);
+void show_history(char history[][MAX_LINE], int history_count);
 
 int parse_line(char line[], struct Command commands[]);
 
@@ -209,7 +215,7 @@ void builtin_prompt(struct Command *command, char prompt[])
 }
 
 /* check and run shell built in commands */
-int run_builtin(struct Command *command, char prompt[])
+int run_builtin(struct Command *command, char prompt[], char history[][MAX_LINE], int history_count)
 {
     if (command->command == NULL)
     {
@@ -236,6 +242,12 @@ int run_builtin(struct Command *command, char prompt[])
     if (strcmp(command->command, "prompt") == 0)
     {
         builtin_prompt(command, prompt);
+        return 1;
+    }
+
+    if (strcmp(command->command, "history") == 0)
+    {
+        show_history(history, history_count);
         return 1;
     }
 
@@ -488,7 +500,7 @@ void expand_wildcards(struct Command *command)
 }
 
 /* run parsed commands */
-void execute_commands(struct Command commands[], int command_count, char prompt[])
+void execute_commands(struct Command commands[], int command_count, char prompt[], char history[][MAX_LINE], int history_count)
 {
     for (int i = 0; i < command_count; i++)
     {
@@ -507,7 +519,7 @@ void execute_commands(struct Command commands[], int command_count, char prompt[
             continue;
         }
 
-        if (run_builtin(&commands[i], prompt))
+        if (run_builtin(&commands[i], prompt, history, history_count))
         {
             continue;
         }
@@ -516,11 +528,50 @@ void execute_commands(struct Command commands[], int command_count, char prompt[
     }
 }
 
+/* save command in history */
+void add_history(char history[][MAX_LINE], int *history_count, char line[])
+{
+    if (line[0] == '\0')
+    {
+        return;
+    }
+
+    if (*history_count < MAX_HISTORY)
+    {
+        strncpy(history[*history_count], line, MAX_LINE - 1);
+        history[*history_count][MAX_LINE - 1] = '\0';
+        (*history_count)++;
+    }
+    else
+    {
+        for (int i = 1; i < MAX_HISTORY; i++)
+        {
+            strcpy(history[i - 1], history[i]);
+        }
+
+        strncpy(history[MAX_HISTORY - 1], line, MAX_LINE - 1);
+        history[MAX_HISTORY - 1][MAX_LINE - 1] = '\0';
+    }
+}
+
+/* show command history */
+void show_history(char history[][MAX_LINE], int history_count)
+{
+    for (int i = 0; i < history_count; i++)
+    {
+        printf("%d  %s\n", i + 1, history[i]);
+    }
+}
+
 /* main shell loop */
 int main(void)
 {
     char line[MAX_LINE];
     char prompt[MAX_PROMPT] = "shell";
+    
+    char history[MAX_HISTORY][MAX_LINE];
+    int history_count = 0;
+
     struct Command commands[MAX_COMMANDS];
 
     signal(SIGCHLD, handle_sigchld);
@@ -537,9 +588,11 @@ int main(void)
 
         line[strcspn(line, "\n")] = '\0';
 
+        add_history(history, &history_count, line);
+
         int command_count = parse_line(line, commands);
 
-        execute_commands(commands, command_count, prompt);
+        execute_commands(commands, command_count, prompt, history, history_count);
     }
 
     return 0;
