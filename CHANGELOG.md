@@ -89,6 +89,7 @@ Major development milestones and implemented features for the ICT374 Assignment 
 
 - Updated the shell to record each valid command entered by the user.
 - Integrated the `history` built-in command into the shell's command execution flow.
+
 ---
 
 ## v1.0.0 — Complete Part A Shell Implementation 
@@ -127,3 +128,17 @@ First complete implementation of the Part A shell. This release completes all re
 - Improved signal handling to correctly recover from interrupted system calls (`EINTR`).
 - Improved command history integration with the shell prompt.
 - Improved overall parser readability and maintainability without changing its behaviour.
+
+---
+
+## v1.0.1 – Code Refactoring and Parser Optimisation
+
+### Removed
+- Removed unused parser functions `is_operator()`, `parse_operator()` and `get_filename()` after parser refactoring.
+
+### Changed
+- Reorganised header files, constants, data structures and function prototypes for improved readability.
+- Reordered functions into logical sections to improve maintainability.
+- Standardised comments and formatting throughout the source code.
+- Refactored `parse_line()` to correctly separate background commands (`&`) from subsequent commands.
+- Improved overall parser structure, readability and maintainability without changing the shell's functionality.
