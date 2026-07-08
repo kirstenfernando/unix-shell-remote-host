@@ -681,8 +681,10 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
     }
 
     int total_commands = end - start + 1;
+    int background = commands[end].suffix == '&';
+
     int pipe_fd[MAX_COMMANDS - 1][2];
-    pid_t pid;
+    pid_t pids[MAX_COMMANDS];
 
     for (int i = 0; i < total_commands - 1; i++)
     {
@@ -695,7 +697,7 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
 
     for (int i = 0; i < total_commands; i++)
     {
-        pid = fork();
+        pid_t pid = fork();
 
         if (pid < 0)
         {
@@ -705,19 +707,16 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
 
         if (pid == 0)
         {
-            /* connect stdin to previous pipe */
             if (i > 0)
             {
                 dup2(pipe_fd[i - 1][0], STDIN_FILENO);
             }
 
-            /* connect stdout to next pipe */
             if (i < total_commands - 1)
             {
                 dup2(pipe_fd[i][1], STDOUT_FILENO);
             }
 
-            /* close all pipe ends */
             for (int j = 0; j < total_commands - 1; j++)
             {
                 close(pipe_fd[j][0]);
@@ -731,23 +730,28 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
             perror("execvp");
             exit(EXIT_FAILURE);
         }
+
+        pids[i] = pid;
     }
 
-    /* parent closes all pipe ends */
     for (int i = 0; i < total_commands - 1; i++)
     {
         close(pipe_fd[i][0]);
         close(pipe_fd[i][1]);
     }
 
-    /* parent waits for all children */
-    for (int i = 0; i < total_commands; i++)
+    if (background)
     {
-        wait(NULL);
+        printf("[background pid %d]\n", pids[total_commands - 1]);
+    }
+    else
+    {
+        for (int i = 0; i < total_commands; i++)
+        {
+            waitpid(pids[i], NULL, 0);
+        }
     }
 }
-
-
 
 /* run parsed commands */
 void execute_commands(struct Command commands[], int command_count, char prompt[], char history[][MAX_LINE], int history_count)

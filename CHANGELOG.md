@@ -164,3 +164,14 @@ First complete implementation of the Part A shell. This release completes all re
 - Improved parsing of quoted strings containing shell operators.
 - Increased `MAX_LINE` from 1024 to 8192 to better support longer command lines and larger numbers of command-line arguments.
 - Re-tested command parsing to ensure compatibility with pipelines, background execution, sequential execution and I/O redirection after parser updates.
+
+---
+
+## v1.0.4 – Background Pipeline Support
+
+### Changed
+
+- Updated pipeline execution to support running an entire pipeline as a background job.
+- Modified `execute_pipeline()` to avoid waiting for pipeline child processes when the final command in the pipeline is followed by `&`.
+- Stored pipeline child process IDs to allow foreground pipelines to be waited for explicitly.
+- Re-tested background pipelines, foreground pipelines, sequential execution and background execution after the update.
