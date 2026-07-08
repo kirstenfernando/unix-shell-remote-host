@@ -10,7 +10,7 @@
 #include <sys/wait.h>
 
 /* constants */
-#define MAX_LINE 1024
+#define MAX_LINE 8192
 #define MAX_ARGS 1000
 #define MAX_COMMANDS 100
 #define MAX_HISTORY 100
@@ -297,42 +297,67 @@ int parse_line(char line[], struct Command commands[])
     int command_count = 0;
     char *part_start = line;
 
+    char quote = '\0';
+    int escaped = 0;
+
     for (int i = 0; ; i++)
     {
-        if (line[i] == '&' || line[i] == ';' || line[i] == '\0')
+        char c = line[i];
+
+        if (escaped)
         {
-            char separator = line[i];
+            escaped = 0;
+            continue;
+        }
+
+        if (c == '\\')
+        {
+            escaped = 1;
+            continue;
+        }
+
+        if (quote != '\0')
+        {
+            if (c == quote)
+            {
+                quote = '\0';
+            }
+
+            continue;
+        }
+
+        if (c == '"' || c == '\'')
+        {
+            quote = c;
+            continue;
+        }
+
+        if (c == '|' || c == '&' || c == ';' || c == '\0')
+        {
+            char separator = c;
             line[i] = '\0';
 
-            if (part_start[0] != '\0' && command_count < MAX_COMMANDS)
+            while (is_whitespace(*part_start))
             {
-                char *save_pipe;
-                char *command_text = strtok_r(part_start, "|", &save_pipe);
+                part_start++;
+            }
 
-                while (command_text != NULL && command_count < MAX_COMMANDS)
+            if (*part_start != '\0' && command_count < MAX_COMMANDS)
+            {
+                parse_command(part_start, &commands[command_count]);
+
+                if (commands[command_count].command != NULL)
                 {
-                    while (is_whitespace(*command_text))
+                    if (separator == '|')
                     {
-                        command_text++;
+                        commands[command_count].suffix = '|';
+                    }
+                    else if (separator == '&')
+                    {
+                        commands[command_count].suffix = '&';
                     }
 
-                    parse_command(command_text, &commands[command_count]);
-
-                    command_text = strtok_r(NULL, "|", &save_pipe);
-
-                    if (commands[command_count].command != NULL)
-                    {
-                        if (command_text != NULL)
-                        {
-                            commands[command_count].suffix = '|';
-                        }
-                        else if (separator == '&')
-                        {
-                            commands[command_count].suffix = '&';
-                        }
-
-                        command_count++;
-                    }
+                    command_count++;
                 }
             }
 
@@ -769,7 +794,8 @@ void handle_sigchld(int signal)
 void ignore_signal(int signal)
 {
     (void)signal;
-    printf("\n");
+
+    printf("\n%s> ", current_prompt);
     fflush(stdout);
 }
 

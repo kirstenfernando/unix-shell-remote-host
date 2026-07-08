@@ -152,3 +152,15 @@ First complete implementation of the Part A shell. This release completes all re
 - Added `SA_NOCLDSTOP` for `SIGCHLD` to ignore notifications from stopped child processes.
 - Updated the default shell prompt from `shell` to `%` to match the assignment specification.
 - Increased `MAX_ARGS` to support at least 1000 command-line arguments as required by the assignment.
+
+---
+
+## v1.0.3 – Tokenisation and Parser Improvements
+
+### Changed
+
+- Updated `parse_line()` to correctly recognise escaped (`\`) and quoted shell operators during command parsing.
+- Improved tokenisation so escaped shell operators such as `\&`, `\|` and `\;` are treated as normal characters rather than command separators.
+- Improved parsing of quoted strings containing shell operators.
+- Increased `MAX_LINE` from 1024 to 8192 to better support longer command lines and larger numbers of command-line arguments.
+- Re-tested command parsing to ensure compatibility with pipelines, background execution, sequential execution and I/O redirection after parser updates.
