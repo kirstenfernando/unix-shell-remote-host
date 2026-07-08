@@ -11,7 +11,7 @@
 
 /* constants */
 #define MAX_LINE 1024
-#define MAX_ARGS 100
+#define MAX_ARGS 1000
 #define MAX_COMMANDS 100
 #define MAX_HISTORY 100
 #define MAX_PROMPT 100
@@ -881,7 +881,7 @@ int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], in
 int main(void)
 {
     char line[MAX_LINE];
-    char prompt[MAX_PROMPT] = "shell";
+    char prompt[MAX_PROMPT] = "%";
     struct Command commands[MAX_COMMANDS];
 
     current_prompt = prompt;
@@ -889,10 +889,31 @@ int main(void)
     char history[MAX_HISTORY][MAX_LINE];
     int history_count = 0;
 
-    signal(SIGCHLD, handle_sigchld);
-    signal(SIGINT, ignore_signal);
-    signal(SIGQUIT, ignore_signal);
-    signal(SIGTSTP, ignore_signal);
+    struct sigaction act;
+
+    /* SIGCHLD */
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = SA_NOCLDSTOP | SA_RESTART;
+    act.sa_handler = handle_sigchld;
+    sigaction(SIGCHLD, &act, NULL);
+
+    /* SIGINT */
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = SA_RESTART;
+    act.sa_handler = ignore_signal;
+    sigaction(SIGINT, &act, NULL);
+
+    /* SIGQUIT */
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = SA_RESTART;
+    act.sa_handler = ignore_signal;
+    sigaction(SIGQUIT, &act, NULL);
+
+    /* SIGTSTP */
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = SA_RESTART;
+    act.sa_handler = ignore_signal;
+    sigaction(SIGTSTP, &act, NULL);
 
     while (1)
     {

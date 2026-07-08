@@ -142,3 +142,13 @@ First complete implementation of the Part A shell. This release completes all re
 - Standardised comments and formatting throughout the source code.
 - Refactored `parse_line()` to correctly separate background commands (`&`) from subsequent commands.
 - Improved overall parser structure, readability and maintainability without changing the shell's functionality.
+## v1.0.2 – Signal Handling Improvements
+
+### Changed
+
+- Replaced `signal()` with `sigaction()` for more reliable POSIX signal handling.
+- Updated signal registration for `SIGCHLD`, `SIGINT`, `SIGQUIT` and `SIGTSTP`.
+- Added `SA_RESTART` to automatically resume interrupted system calls after signal handling.
+- Added `SA_NOCLDSTOP` for `SIGCHLD` to ignore notifications from stopped child processes.
+- Updated the default shell prompt from `shell` to `%` to match the assignment specification.
+- Increased `MAX_ARGS` to support at least 1000 command-line arguments as required by the assignment.
