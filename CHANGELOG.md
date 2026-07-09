@@ -175,3 +175,18 @@ First complete implementation of the Part A shell. This release completes all re
 - Modified `execute_pipeline()` to avoid waiting for pipeline child processes when the final command in the pipeline is followed by `&`.
 - Stored pipeline child process IDs to allow foreground pipelines to be waited for explicitly.
 - Re-tested background pipelines, foreground pipelines, sequential execution and background execution after the update.
+
+---
+
+## v1.0.5 – Interactive Signal Handling Refinement
+
+### Added
+
+- Added `foreground_running` state tracking to distinguish between the shell waiting for foreground processes and displaying the interactive prompt.
+
+### Changed
+
+- Updated interactive signal handling to suppress duplicate shell prompts when foreground processes are interrupted using `Ctrl+C`, `Ctrl+\` or `Ctrl+Z`.
+- Updated foreground command execution to notify the signal handler while waiting for child processes.
+- Updated foreground pipeline execution to maintain consistent interactive signal behaviour across multi-stage pipelines.
+- Improved the overall user experience by ensuring the shell prompt is displayed only once after interrupted foreground execution.

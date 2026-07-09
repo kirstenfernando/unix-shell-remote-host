@@ -19,6 +19,7 @@
 
 /* global variables */
 char *current_prompt = NULL;
+volatile sig_atomic_t foreground_running = 0;
 
 /* data structures */
 struct Command
@@ -665,7 +666,9 @@ void execute_command(struct Command *command)
         }
         else
         {
+            foreground_running = 1;
             waitpid(pid, NULL, 0);
+            foreground_running = 0;
         }
     }
 }
@@ -750,6 +753,8 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
         {
             waitpid(pids[i], NULL, 0);
         }
+        
+        foreground_running = 0;
     }
 }
 
@@ -798,6 +803,13 @@ void handle_sigchld(int signal)
 void ignore_signal(int signal)
 {
     (void)signal;
+
+    if (foreground_running)
+    {
+        printf("\n");
+        fflush(stdout);
+        return;
+    }
 
     printf("\n%s> ", current_prompt);
     fflush(stdout);

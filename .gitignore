@@ -12,6 +12,25 @@ test.txt
 err.txt
 abc
 
+# Assignment test resources (provided by the lecturer)
+tests.zip
+tests.zip:Zone.Identifier
+test_resources/
+
+# Files extracted from tests.zip
+a
+ab
+abc
+abcx
+abcxy
+abcxyz*
+big.txt
+bigbig.txt
+foo
+m
+show
+show.c
+
 # macOS
 .DS_Store
 
