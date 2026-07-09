@@ -30,6 +30,7 @@ int main()
 
     printf("Socket created.\n");
 
+    /* Configure server address */
     memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
@@ -49,6 +50,7 @@ int main()
 
     printf("Connected to server!\n");
 
+    /* Read username and password */
     printf("Username: ");
     scanf("%49s", login.username);
 
@@ -61,7 +63,7 @@ int main()
          sizeof(login),
          0);
 
-    /* Receive server reply */
+    /* Receive authentication result */
     bytesReceived = recv(clientSocket,
                          response,
                          sizeof(response),
@@ -74,6 +76,20 @@ int main()
     else
     {
         printf("Server response: %s\n", response);
+
+        if (strcmp(response, AUTH_SUCCESS) == 0)
+        {
+            char command[COMMAND_SIZE];
+
+            printf("shell> ");
+            scanf(" %255[^\n]", command);
+
+            /* Send command to server */
+            send(clientSocket,
+                 command,
+                 strlen(command) + 1,
+                 0);
+        }
     }
 
     close(clientSocket);

@@ -9,12 +9,13 @@
 #define BUFFER_SIZE 1024
 #define USERNAME_SIZE 50
 #define PASSWORD_SIZE 50
+#define COMMAND_SIZE 256
 
 /* Authentication messages */
 #define AUTH_SUCCESS "SUCCESS"
 #define AUTH_FAILED  "FAILED"
 
-/* Login request structure */
+/* Login request */
 typedef struct
 {
     char username[USERNAME_SIZE];

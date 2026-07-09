@@ -18,6 +18,7 @@ void sigchld_handler(int sig)
 {
     while (waitpid(-1, NULL, WNOHANG) > 0)
     {
+        /* Reap child processes */
     }
 }
 
@@ -29,9 +30,9 @@ int main()
 
     struct sockaddr_in serverAddress;
     struct sockaddr_in clientAddress;
-
     socklen_t clientLength;
 
+    /* Register SIGCHLD handler */
     struct sigaction sa;
 
     sa.sa_handler = sigchld_handler;
@@ -51,13 +52,14 @@ int main()
 
     printf("Socket created successfully.\n");
 
+    /* Configure server address */
     memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_addr.s_addr = INADDR_ANY;
     serverAddress.sin_port = htons(SERVER_PORT);
 
-    /* Bind */
+    /* Bind socket */
     if (bind(serverSocket,
              (struct sockaddr *)&serverAddress,
              sizeof(serverAddress)) < 0)
@@ -69,7 +71,7 @@ int main()
 
     printf("Bind successful.\n");
 
-    /* Listen */
+    /* Listen for connections */
     if (listen(serverSocket, 5) < 0)
     {
         perror("Listen failed");
@@ -106,10 +108,17 @@ int main()
 
         if (pid == 0)
         {
+            /* Child process */
+
             close(serverSocket);
 
             LoginRequest login;
+            char command[COMMAND_SIZE];
 
+            memset(&login, 0, sizeof(login));
+            memset(command, 0, sizeof(command));
+
+            /* Receive login information */
             n = recv(clientSocket,
                      &login,
                      sizeof(login),
@@ -117,7 +126,7 @@ int main()
 
             if (n <= 0)
             {
-                perror("Receive failed");
+                perror("Receive login failed");
                 close(clientSocket);
                 _exit(1);
             }
@@ -125,8 +134,8 @@ int main()
             printf("Username: %s\n", login.username);
             printf("Password: %s\n", login.password);
 
-            if (authenticate(login.username,
-                             login.password))
+            /* Authenticate */
+            if (authenticate(login.username, login.password))
             {
                 send(clientSocket,
                      AUTH_SUCCESS,
@@ -134,6 +143,21 @@ int main()
                      0);
 
                 printf("Authentication successful.\n");
+
+                /* Receive one command */
+                n = recv(clientSocket,
+                         command,
+                         sizeof(command),
+                         0);
+
+                if (n <= 0)
+                {
+                    perror("Receive command failed");
+                    close(clientSocket);
+                    _exit(1);
+                }
+
+                printf("Command received: %s\n", command);
             }
             else
             {
@@ -148,6 +172,8 @@ int main()
             close(clientSocket);
             _exit(0);
         }
+
+        /* Parent process */
 
         close(clientSocket);
     }
