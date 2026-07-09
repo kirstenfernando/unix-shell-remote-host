@@ -12,8 +12,12 @@
 int main()
 {
     int clientSocket;
+    int bytesReceived;
 
     struct sockaddr_in serverAddress;
+
+    LoginRequest login;
+    char response[BUFFER_SIZE];
 
     /* Create socket */
     clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -26,11 +30,11 @@ int main()
 
     printf("Socket created.\n");
 
-    /* Configure server address */
     memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_port = htons(SERVER_PORT);
+
     inet_pton(AF_INET, SERVER_IP, &serverAddress.sin_addr);
 
     /* Connect to server */
@@ -45,24 +49,32 @@ int main()
 
     printf("Connected to server!\n");
 
-char username[USERNAME_SIZE];
-char password[PASSWORD_SIZE];
-char response[BUFFER_SIZE];
+    printf("Username: ");
+    scanf("%49s", login.username);
 
-printf("Username: ");
-scanf("%49s", username);
+    printf("Password: ");
+    scanf("%49s", login.password);
 
-printf("Password: ");
-scanf("%49s", password);
+    /* Send login request */
+    send(clientSocket,
+         &login,
+         sizeof(login),
+         0);
 
-/* Send credentials */
-send(clientSocket, username, strlen(username) + 1, 0);
-send(clientSocket, password, strlen(password) + 1, 0);
+    /* Receive server reply */
+    bytesReceived = recv(clientSocket,
+                         response,
+                         sizeof(response),
+                         0);
 
-/* Receive authentication result */
-recv(clientSocket, response, sizeof(response), 0);
-
-printf("Server response: %s\n", response);
+    if (bytesReceived <= 0)
+    {
+        printf("Connection closed.\n");
+    }
+    else
+    {
+        printf("Server response: %s\n", response);
+    }
 
     close(clientSocket);
 
