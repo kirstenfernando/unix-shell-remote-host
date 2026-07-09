@@ -45,6 +45,25 @@ int main()
 
     printf("Connected to server!\n");
 
+char username[USERNAME_SIZE];
+char password[PASSWORD_SIZE];
+char response[BUFFER_SIZE];
+
+printf("Username: ");
+scanf("%49s", username);
+
+printf("Password: ");
+scanf("%49s", password);
+
+/* Send credentials */
+send(clientSocket, username, strlen(username) + 1, 0);
+send(clientSocket, password, strlen(password) + 1, 0);
+
+/* Receive authentication result */
+recv(clientSocket, response, sizeof(response), 0);
+
+printf("Server response: %s\n", response);
+
     close(clientSocket);
 
     return 0;

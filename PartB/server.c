@@ -76,6 +76,30 @@ int main()
 
     printf("Client connected!\n");
 
+char username[USERNAME_SIZE];
+char password[PASSWORD_SIZE];
+
+/* Receive username */
+recv(clientSocket, username, sizeof(username), 0);
+
+/* Receive password */
+recv(clientSocket, password, sizeof(password), 0);
+
+printf("Username received: %s\n", username);
+printf("Password received: %s\n", password);
+
+/* Authenticate user */
+if (authenticate(username, password))
+{
+    send(clientSocket, AUTH_SUCCESS, strlen(AUTH_SUCCESS) + 1, 0);
+    printf("Authentication successful.\n");
+}
+else
+{
+    send(clientSocket, AUTH_FAILED, strlen(AUTH_FAILED) + 1, 0);
+    printf("Authentication failed.\n");
+}
+
     close(clientSocket);
     close(serverSocket);
 
