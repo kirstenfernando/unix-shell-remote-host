@@ -15,7 +15,7 @@
 #define AUTH_SUCCESS "SUCCESS"
 #define AUTH_FAILED  "FAILED"
 
-/* Login request */
+/* Login request structure */
 typedef struct
 {
     char username[USERNAME_SIZE];

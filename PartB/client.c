@@ -89,6 +89,26 @@ int main()
                  command,
                  strlen(command) + 1,
                  0);
+
+            /* Clear response buffer */
+            memset(response, 0, sizeof(response));
+
+            /* Receive command output */
+            bytesReceived = recv(clientSocket,
+                                 response,
+                                 sizeof(response),
+                                 0);
+
+            if (bytesReceived > 0)
+            {
+                printf("\n----- Command Output -----\n");
+                printf("%s", response);
+                printf("--------------------------\n");
+            }
+            else
+            {
+                printf("No response received from server.\n");
+            }
         }
     }
 

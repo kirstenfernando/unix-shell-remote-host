@@ -71,7 +71,7 @@ int main()
 
     printf("Bind successful.\n");
 
-    /* Listen for connections */
+    /* Listen for incoming connections */
     if (listen(serverSocket, 5) < 0)
     {
         perror("Listen failed");
@@ -114,9 +114,13 @@ int main()
 
             LoginRequest login;
             char command[COMMAND_SIZE];
+            char output[BUFFER_SIZE];
+
+            FILE *fp;
 
             memset(&login, 0, sizeof(login));
             memset(command, 0, sizeof(command));
+            memset(output, 0, sizeof(output));
 
             /* Receive login information */
             n = recv(clientSocket,
@@ -144,7 +148,7 @@ int main()
 
                 printf("Authentication successful.\n");
 
-                /* Receive one command */
+                /* Receive command */
                 n = recv(clientSocket,
                          command,
                          sizeof(command),
@@ -158,6 +162,33 @@ int main()
                 }
 
                 printf("Command received: %s\n", command);
+
+                /* Execute command */
+                fp = popen(command, "r");
+
+                if (fp == NULL)
+                {
+                    strcpy(output, "Unable to execute command.\n");
+                }
+                else
+                {
+                    while (fgets(output + strlen(output),
+                                 BUFFER_SIZE - strlen(output),
+                                 fp) != NULL)
+                    {
+                        /* Read command output */
+                    }
+
+                    pclose(fp);
+                }
+
+                /* Send output to client */
+                send(clientSocket,
+                     output,
+                     strlen(output) + 1,
+                     0);
+
+                printf("Output sent to client.\n");
             }
             else
             {
