@@ -10,6 +10,7 @@
 #define USERNAME_SIZE 50
 #define PASSWORD_SIZE 50
 #define COMMAND_SIZE 256
+#define OUTPUT_SIZE 4096
 
 /* Authentication messages */
 #define AUTH_SUCCESS "SUCCESS"

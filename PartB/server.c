@@ -114,13 +114,10 @@ int main()
 
             LoginRequest login;
             char command[COMMAND_SIZE];
-            char output[BUFFER_SIZE];
-
+            char output[OUTPUT_SIZE];
             FILE *fp;
 
             memset(&login, 0, sizeof(login));
-            memset(command, 0, sizeof(command));
-            memset(output, 0, sizeof(output));
 
             /* Receive login information */
             n = recv(clientSocket,
@@ -139,16 +136,31 @@ int main()
             printf("Password: %s\n", login.password);
 
             /* Authenticate */
-            if (authenticate(login.username, login.password))
+            if (!authenticate(login.username, login.password))
             {
                 send(clientSocket,
-                     AUTH_SUCCESS,
-                     strlen(AUTH_SUCCESS) + 1,
+                     AUTH_FAILED,
+                     strlen(AUTH_FAILED) + 1,
                      0);
 
-                printf("Authentication successful.\n");
+                printf("Authentication failed.\n");
 
-                /* Receive command */
+                close(clientSocket);
+                _exit(0);
+            }
+
+            send(clientSocket,
+                 AUTH_SUCCESS,
+                 strlen(AUTH_SUCCESS) + 1,
+                 0);
+
+            printf("Authentication successful.\n");
+
+            /* Process commands until client exits */
+            while (1)
+            {
+                memset(command, 0, sizeof(command));
+
                 n = recv(clientSocket,
                          command,
                          sizeof(command),
@@ -156,14 +168,20 @@ int main()
 
                 if (n <= 0)
                 {
-                    perror("Receive command failed");
-                    close(clientSocket);
-                    _exit(1);
+                    printf("Client disconnected.\n");
+                    break;
                 }
 
                 printf("Command received: %s\n", command);
 
-                /* Execute command */
+                if (strcmp(command, "exit") == 0)
+                {
+                    printf("Client ended session.\n");
+                    break;
+                }
+
+                memset(output, 0, sizeof(output));
+
                 fp = popen(command, "r");
 
                 if (fp == NULL)
@@ -173,31 +191,24 @@ int main()
                 else
                 {
                     while (fgets(output + strlen(output),
-                                 BUFFER_SIZE - strlen(output),
+                                 OUTPUT_SIZE - strlen(output),
                                  fp) != NULL)
                     {
                         /* Read command output */
                     }
 
                     pclose(fp);
+
+                    if (strlen(output) == 0)
+                    {
+                        strcpy(output, "[No output]\n");
+                    }
                 }
 
-                /* Send output to client */
                 send(clientSocket,
                      output,
                      strlen(output) + 1,
                      0);
-
-                printf("Output sent to client.\n");
-            }
-            else
-            {
-                send(clientSocket,
-                     AUTH_FAILED,
-                     strlen(AUTH_FAILED) + 1,
-                     0);
-
-                printf("Authentication failed.\n");
             }
 
             close(clientSocket);
@@ -205,7 +216,6 @@ int main()
         }
 
         /* Parent process */
-
         close(clientSocket);
     }
 

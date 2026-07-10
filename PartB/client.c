@@ -17,7 +17,7 @@ int main()
     struct sockaddr_in serverAddress;
 
     LoginRequest login;
-    char response[BUFFER_SIZE];
+    char response[OUTPUT_SIZE];
 
     /* Create socket */
     clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -64,6 +64,8 @@ int main()
          0);
 
     /* Receive authentication result */
+    memset(response, 0, sizeof(response));
+
     bytesReceived = recv(clientSocket,
                          response,
                          sizeof(response),
@@ -72,25 +74,36 @@ int main()
     if (bytesReceived <= 0)
     {
         printf("Connection closed.\n");
+        close(clientSocket);
+        return 0;
     }
-    else
+
+    printf("Server response: %s\n", response);
+
+    if (strcmp(response, AUTH_SUCCESS) == 0)
     {
-        printf("Server response: %s\n", response);
+        char command[COMMAND_SIZE];
 
-        if (strcmp(response, AUTH_SUCCESS) == 0)
+        while (1)
         {
-            char command[COMMAND_SIZE];
-
             printf("shell> ");
+
             scanf(" %255[^\n]", command);
 
-            /* Send command to server */
+            /* Send command */
             send(clientSocket,
                  command,
                  strlen(command) + 1,
                  0);
 
-            /* Clear response buffer */
+            /* Exit command */
+            if (strcmp(command, "exit") == 0)
+            {
+                printf("Disconnected from server.\n");
+                break;
+            }
+
+            /* Clear buffer */
             memset(response, 0, sizeof(response));
 
             /* Receive command output */
@@ -99,17 +112,20 @@ int main()
                                  sizeof(response),
                                  0);
 
-            if (bytesReceived > 0)
+            if (bytesReceived <= 0)
             {
-                printf("\n----- Command Output -----\n");
-                printf("%s", response);
-                printf("--------------------------\n");
+                printf("Server disconnected.\n");
+                break;
             }
-            else
-            {
-                printf("No response received from server.\n");
-            }
+
+            printf("\n----- Command Output -----\n");
+            printf("%s", response);
+            printf("--------------------------\n");
         }
+    }
+    else
+    {
+        printf("Authentication failed.\n");
     }
 
     close(clientSocket);
