@@ -6,10 +6,11 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/select.h>
 
 #include "protocol.h"
 
-int main()
+int main(void)
 {
     int clientSocket;
     int bytesReceived;
@@ -17,7 +18,7 @@ int main()
     struct sockaddr_in serverAddress;
 
     LoginRequest login;
-    char response[OUTPUT_SIZE];
+    char buffer[OUTPUT_SIZE];
 
     /* Create socket */
     clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -28,17 +29,14 @@ int main()
         exit(EXIT_FAILURE);
     }
 
-    printf("Socket created.\n");
-
     /* Configure server address */
     memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_port = htons(SERVER_PORT);
-
     inet_pton(AF_INET, SERVER_IP, &serverAddress.sin_addr);
 
-    /* Connect to server */
+    /* Connect */
     if (connect(clientSocket,
                 (struct sockaddr *)&serverAddress,
                 sizeof(serverAddress)) < 0)
@@ -48,84 +46,106 @@ int main()
         exit(EXIT_FAILURE);
     }
 
-    printf("Connected to server!\n");
+    printf("Connected to server.\n");
 
-    /* Read username and password */
+    /* Login */
     printf("Username: ");
     scanf("%49s", login.username);
 
     printf("Password: ");
     scanf("%49s", login.password);
 
-    /* Send login request */
+    getchar();      /* remove newline */
+
     send(clientSocket,
          &login,
          sizeof(login),
          0);
 
-    /* Receive authentication result */
-    memset(response, 0, sizeof(response));
+    memset(buffer, 0, sizeof(buffer));
 
     bytesReceived = recv(clientSocket,
-                         response,
-                         sizeof(response),
+                         buffer,
+                         sizeof(buffer) - 1,
                          0);
 
     if (bytesReceived <= 0)
     {
-        printf("Connection closed.\n");
+        printf("Server closed connection.\n");
         close(clientSocket);
         return 0;
     }
 
-    printf("Server response: %s\n", response);
+    printf("%s\n", buffer);
 
-    if (strcmp(response, AUTH_SUCCESS) == 0)
+    if (strcmp(buffer, AUTH_SUCCESS) != 0)
     {
-        char command[COMMAND_SIZE];
+        close(clientSocket);
+        return 0;
+    }
 
-        while (1)
+    printf("Authenticated.\n");
+
+    fd_set readfds;
+
+    while (1)
+    {
+        FD_ZERO(&readfds);
+
+        FD_SET(STDIN_FILENO, &readfds);
+        FD_SET(clientSocket, &readfds);
+
+        int maxfd = (STDIN_FILENO > clientSocket)
+                        ? STDIN_FILENO
+                        : clientSocket;
+
+        if (select(maxfd + 1,
+                   &readfds,
+                   NULL,
+                   NULL,
+                   NULL) < 0)
         {
-            printf("shell> ");
+            perror("select");
+            break;
+        }
 
-            scanf(" %255[^\n]", command);
+        /* Keyboard input */
+        if (FD_ISSET(STDIN_FILENO, &readfds))
+        {
+            memset(buffer, 0, sizeof(buffer));
 
-            /* Send command */
-            send(clientSocket,
-                 command,
-                 strlen(command) + 1,
-                 0);
-
-            /* Exit command */
-            if (strcmp(command, "exit") == 0)
+            if (fgets(buffer, sizeof(buffer), stdin) == NULL)
             {
-                printf("Disconnected from server.\n");
                 break;
             }
 
-            /* Clear buffer */
-            memset(response, 0, sizeof(response));
+            send(clientSocket,
+                 buffer,
+                 strlen(buffer),
+                 0);
+        }
 
-            /* Receive command output */
+        /* Server output */
+        if (FD_ISSET(clientSocket, &readfds))
+        {
+            memset(buffer, 0, sizeof(buffer));
+
             bytesReceived = recv(clientSocket,
-                                 response,
-                                 sizeof(response),
+                                 buffer,
+                                 sizeof(buffer) - 1,
                                  0);
 
             if (bytesReceived <= 0)
             {
-                printf("Server disconnected.\n");
+                printf("\nServer disconnected.\n");
                 break;
             }
 
-            printf("\n----- Command Output -----\n");
-            printf("%s", response);
-            printf("--------------------------\n");
+            buffer[bytesReceived] = '\0';
+
+            printf("%s", buffer);
+            fflush(stdout);
         }
-    }
-    else
-    {
-        printf("Authentication failed.\n");
     }
 
     close(clientSocket);

@@ -16,13 +16,15 @@
 /* Clean up terminated child processes */
 void sigchld_handler(int sig)
 {
+    (void)sig;
+
     while (waitpid(-1, NULL, WNOHANG) > 0)
     {
         /* Reap child processes */
     }
 }
 
-int main()
+int main(void)
 {
     int serverSocket;
     int clientSocket;
@@ -32,7 +34,6 @@ int main()
     struct sockaddr_in clientAddress;
     socklen_t clientLength;
 
-    /* Register SIGCHLD handler */
     struct sigaction sa;
 
     sa.sa_handler = sigchld_handler;
@@ -113,9 +114,6 @@ int main()
             close(serverSocket);
 
             LoginRequest login;
-            char command[COMMAND_SIZE];
-            char output[OUTPUT_SIZE];
-            FILE *fp;
 
             memset(&login, 0, sizeof(login));
 
@@ -129,11 +127,10 @@ int main()
             {
                 perror("Receive login failed");
                 close(clientSocket);
-                _exit(1);
+                _exit(EXIT_FAILURE);
             }
 
             printf("Username: %s\n", login.username);
-            printf("Password: %s\n", login.password);
 
             /* Authenticate */
             if (!authenticate(login.username, login.password))
@@ -146,7 +143,7 @@ int main()
                 printf("Authentication failed.\n");
 
                 close(clientSocket);
-                _exit(0);
+                _exit(EXIT_SUCCESS);
             }
 
             send(clientSocket,
@@ -156,63 +153,18 @@ int main()
 
             printf("Authentication successful.\n");
 
-            /* Process commands until client exits */
-            while (1)
-            {
-                memset(command, 0, sizeof(command));
-
-                n = recv(clientSocket,
-                         command,
-                         sizeof(command),
-                         0);
-
-                if (n <= 0)
-                {
-                    printf("Client disconnected.\n");
-                    break;
-                }
-
-                printf("Command received: %s\n", command);
-
-                if (strcmp(command, "exit") == 0)
-                {
-                    printf("Client ended session.\n");
-                    break;
-                }
-
-                memset(output, 0, sizeof(output));
-
-                fp = popen(command, "r");
-
-                if (fp == NULL)
-                {
-                    strcpy(output, "Unable to execute command.\n");
-                }
-                else
-                {
-                    while (fgets(output + strlen(output),
-                                 OUTPUT_SIZE - strlen(output),
-                                 fp) != NULL)
-                    {
-                        /* Read command output */
-                    }
-
-                    pclose(fp);
-
-                    if (strlen(output) == 0)
-                    {
-                        strcpy(output, "[No output]\n");
-                    }
-                }
-
-                send(clientSocket,
-                     output,
-                     strlen(output) + 1,
-                     0);
-            }
+            /* Connect the socket to the shell */
+            dup2(clientSocket, STDIN_FILENO);
+            dup2(clientSocket, STDOUT_FILENO);
+            dup2(clientSocket, STDERR_FILENO);
 
             close(clientSocket);
-            _exit(0);
+
+            /* Launch Part A shell */
+            execl("./shell", "shell", NULL);
+
+            perror("execl");
+            _exit(EXIT_FAILURE);
         }
 
         /* Parent process */
