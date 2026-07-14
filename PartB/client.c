@@ -13,12 +13,10 @@
 int main(void)
 {
     int clientSocket;
-    int bytesReceived;
-
     struct sockaddr_in serverAddress;
 
     LoginRequest login;
-    char buffer[OUTPUT_SIZE];
+    char buffer[BUFFER_SIZE];
 
     /* Create socket */
     clientSocket = socket(AF_INET, SOCK_STREAM, 0);
@@ -36,7 +34,7 @@ int main(void)
     serverAddress.sin_port = htons(SERVER_PORT);
     inet_pton(AF_INET, SERVER_IP, &serverAddress.sin_addr);
 
-    /* Connect */
+    /* Connect to server */
     if (connect(clientSocket,
                 (struct sockaddr *)&serverAddress,
                 sizeof(serverAddress)) < 0)
@@ -49,31 +47,30 @@ int main(void)
     printf("Connected to server.\n");
 
     /* Login */
+    memset(&login, 0, sizeof(login));
+
     printf("Username: ");
     scanf("%49s", login.username);
 
     printf("Password: ");
     scanf("%49s", login.password);
 
-    getchar();      /* remove newline */
+    getchar();      /* Remove newline */
 
-    send(clientSocket,
-         &login,
-         sizeof(login),
-         0);
+    if (!send_all(clientSocket, &login, sizeof(login)))
+    {
+        printf("Failed to send login request.\n");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
 
     memset(buffer, 0, sizeof(buffer));
 
-    bytesReceived = recv(clientSocket,
-                         buffer,
-                         sizeof(buffer) - 1,
-                         0);
-
-    if (bytesReceived <= 0)
+    if (!recv_all(clientSocket, buffer, BUFFER_SIZE))
     {
-        printf("Server closed connection.\n");
+        printf("Server disconnected.\n");
         close(clientSocket);
-        return 0;
+        return EXIT_FAILURE;
     }
 
     printf("%s\n", buffer);
@@ -91,13 +88,13 @@ int main(void)
     while (1)
     {
         FD_ZERO(&readfds);
-
         FD_SET(STDIN_FILENO, &readfds);
         FD_SET(clientSocket, &readfds);
 
-        int maxfd = (STDIN_FILENO > clientSocket)
-                        ? STDIN_FILENO
-                        : clientSocket;
+        int maxfd =
+            (STDIN_FILENO > clientSocket)
+            ? STDIN_FILENO
+            : clientSocket;
 
         if (select(maxfd + 1,
                    &readfds,
@@ -109,39 +106,39 @@ int main(void)
             break;
         }
 
-        /* Keyboard input */
+        /* User types something */
         if (FD_ISSET(STDIN_FILENO, &readfds))
         {
             memset(buffer, 0, sizeof(buffer));
 
-            if (fgets(buffer, sizeof(buffer), stdin) == NULL)
+            if (fgets(buffer,
+                      sizeof(buffer),
+                      stdin) == NULL)
             {
                 break;
             }
 
-            send(clientSocket,
-                 buffer,
-                 strlen(buffer),
-                 0);
+            if (!send_all(clientSocket,
+                          buffer,
+                          BUFFER_SIZE))
+            {
+                printf("Connection lost.\n");
+                break;
+            }
         }
 
-        /* Server output */
+        /* Server sends output */
         if (FD_ISSET(clientSocket, &readfds))
         {
             memset(buffer, 0, sizeof(buffer));
 
-            bytesReceived = recv(clientSocket,
-                                 buffer,
-                                 sizeof(buffer) - 1,
-                                 0);
-
-            if (bytesReceived <= 0)
+            if (!recv_all(clientSocket,
+                          buffer,
+                          BUFFER_SIZE))
             {
                 printf("\nServer disconnected.\n");
                 break;
             }
-
-            buffer[bytesReceived] = '\0';
 
             printf("%s", buffer);
             fflush(stdout);
