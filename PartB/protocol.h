@@ -4,25 +4,26 @@
 #include <stddef.h>
 
 /* Default network configuration */
-/* Replace XXXXX with your assigned Murdoch port */
+#define SERVER_IP "127.0.0.1"
 #define SERVER_PORT 5000
 
-/* Buffer sizes */
+/* Authentication buffer sizes */
 #define USERNAME_SIZE 50
 #define PASSWORD_SIZE 50
 
 /* Authentication request:
-   50 bytes username + 50 bytes password = exactly 100 bytes */
+   50-byte username + 50-byte password = exactly 100 bytes */
 #define LOGIN_REQUEST_SIZE (USERNAME_SIZE + PASSWORD_SIZE)
 
-#define OUTPUT_SIZE 4096
-#define BUFFER_SIZE 1024
+/* Communication buffer sizes */
+#define BUFFER_SIZE 1024          /* Maximum size of a single network transfer */
+#define OUTPUT_SIZE 4096          /* Maximum size of command output */
 
 /* Authentication responses */
 #define AUTH_SUCCESS "SUCCESS"
 #define AUTH_FAILED  "FAILED"
 
-/* Fixed-length authentication structure */
+/* Login request structure */
 typedef struct
 {
     char username[USERNAME_SIZE];
