@@ -2,51 +2,181 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
+#include <ctype.h>
 
 #include <arpa/inet.h>
-#include <netinet/in.h>
+#include <netdb.h>
 #include <sys/socket.h>
 #include <sys/select.h>
 
 #include "protocol.h"
 
-int main(void)
+/*----------------------------------------------------------
+    Validate Port Number
+----------------------------------------------------------*/
+
+static int valid_port(const char *portString)
+{
+    char *endptr;
+    long port;
+
+    port = strtol(portString, &endptr, 10);
+
+    if (*endptr != '\0')
+    {
+        return 0;
+    }
+
+    if (port < 1 || port > 65535)
+    {
+        return 0;
+    }
+
+    return 1;
+}
+
+/*----------------------------------------------------------
+    Print Usage
+----------------------------------------------------------*/
+
+static void usage(const char *program)
+{
+    fprintf(stderr,
+            "Usage: %s [hostname-or-ip] [port]\n",
+            program);
+}
+
+/*----------------------------------------------------------
+    Main
+----------------------------------------------------------*/
+
+int main(int argc, char *argv[])
 {
     int clientSocket;
-    struct sockaddr_in serverAddress;
+    int bytesReceived;
+
+    char hostname[256];
+    char portString[16];
+
+    struct addrinfo hints;
+    struct addrinfo *result;
+    struct addrinfo *rp;
 
     LoginRequest login;
+
+    char authBuffer[BUFFER_SIZE];
     char buffer[BUFFER_SIZE];
 
-    /* Create socket */
-    clientSocket = socket(AF_INET, SOCK_STREAM, 0);
+    fd_set readfds;
+
+    /*--------------------------------------------
+        Process Command-Line Arguments
+    --------------------------------------------*/
+
+    strcpy(hostname, DEFAULT_SERVER_IP);
+    sprintf(portString, "%d", DEFAULT_SERVER_PORT);
+
+    if (argc == 2)
+    {
+        strncpy(hostname,
+                argv[1],
+                sizeof(hostname) - 1);
+
+        hostname[sizeof(hostname) - 1] = '\0';
+    }
+    else if (argc == 3)
+    {
+        strncpy(hostname,
+                argv[1],
+                sizeof(hostname) - 1);
+
+        hostname[sizeof(hostname) - 1] = '\0';
+
+        if (!valid_port(argv[2]))
+        {
+            fprintf(stderr,
+                    "Invalid port number.\n");
+
+            return EXIT_FAILURE;
+        }
+
+        strncpy(portString,
+                argv[2],
+                sizeof(portString) - 1);
+
+        portString[sizeof(portString) - 1] = '\0';
+    }
+    else if (argc > 3)
+    {
+        usage(argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    /*--------------------------------------------
+        Resolve Hostname
+    --------------------------------------------*/
+
+    memset(&hints, 0, sizeof(hints));
+
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+
+    if (getaddrinfo(hostname,
+                    portString,
+                    &hints,
+                    &result) != 0)
+    {
+        fprintf(stderr,
+                "Unable to resolve host: %s\n",
+                hostname);
+
+        return EXIT_FAILURE;
+    }
+
+    clientSocket = -1;
+
+    for (rp = result;
+         rp != NULL;
+         rp = rp->ai_next)
+    {
+        clientSocket =
+            socket(rp->ai_family,
+                   rp->ai_socktype,
+                   rp->ai_protocol);
+
+        if (clientSocket < 0)
+        {
+            continue;
+        }
+
+        if (connect(clientSocket,
+                    rp->ai_addr,
+                    rp->ai_addrlen) == 0)
+        {
+            break;
+        }
+
+        close(clientSocket);
+        clientSocket = -1;
+    }
+
+    freeaddrinfo(result);
 
     if (clientSocket < 0)
     {
-        perror("Socket creation failed");
-        exit(EXIT_FAILURE);
-    }
+        fprintf(stderr,
+                "Unable to connect to server.\n");
 
-    /* Configure server address */
-    memset(&serverAddress, 0, sizeof(serverAddress));
-
-    serverAddress.sin_family = AF_INET;
-    serverAddress.sin_port = htons(SERVER_PORT);
-    inet_pton(AF_INET, SERVER_IP, &serverAddress.sin_addr);
-
-    /* Connect to server */
-    if (connect(clientSocket,
-                (struct sockaddr *)&serverAddress,
-                sizeof(serverAddress)) < 0)
-    {
-        perror("Connection failed");
-        close(clientSocket);
-        exit(EXIT_FAILURE);
+        return EXIT_FAILURE;
     }
 
     printf("Connected to server.\n");
 
-    /* Login */
+        /*--------------------------------------------
+        Authentication
+    --------------------------------------------*/
+
     memset(&login, 0, sizeof(login));
 
     printf("Username: ");
@@ -57,39 +187,63 @@ int main(void)
 
     getchar();      /* Remove newline */
 
-    if (!send_all(clientSocket, &login, sizeof(login)))
+    /*
+     * Send fixed-length authentication request
+     * (exactly 100 bytes)
+     */
+    if (!send_all(clientSocket,
+                  &login,
+                  sizeof(login)))
     {
-        printf("Failed to send login request.\n");
+        fprintf(stderr,
+                "Failed to send login request.\n");
+
         close(clientSocket);
         return EXIT_FAILURE;
     }
 
-    memset(buffer, 0, sizeof(buffer));
+    /*
+     * Receive fixed-length authentication response.
+     * The server sends BUFFER_SIZE bytes.
+     */
+    memset(authBuffer, 0, sizeof(authBuffer));
 
-    if (!recv_all(clientSocket, buffer, BUFFER_SIZE))
+    if (!recv_all(clientSocket,
+                  authBuffer,
+                  BUFFER_SIZE))
     {
-        printf("Server disconnected.\n");
+        fprintf(stderr,
+                "Server disconnected during authentication.\n");
+
         close(clientSocket);
         return EXIT_FAILURE;
     }
 
-    printf("%s\n", buffer);
+    printf("%s\n", authBuffer);
 
-    if (strcmp(buffer, AUTH_SUCCESS) != 0)
+    if (strcmp(authBuffer, AUTH_SUCCESS) != 0)
     {
+        printf("Authentication failed.\n");
+
         close(clientSocket);
-        return 0;
+        return EXIT_SUCCESS;
     }
 
     printf("Authenticated.\n");
 
-    fd_set readfds;
+    /*--------------------------------------------
+        Interactive Remote Shell
+    --------------------------------------------*/
 
     while (1)
     {
         FD_ZERO(&readfds);
-        FD_SET(STDIN_FILENO, &readfds);
-        FD_SET(clientSocket, &readfds);
+
+        FD_SET(STDIN_FILENO,
+               &readfds);
+
+        FD_SET(clientSocket,
+               &readfds);
 
         int maxfd =
             (STDIN_FILENO > clientSocket)
@@ -102,50 +256,91 @@ int main(void)
                    NULL,
                    NULL) < 0)
         {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+
             perror("select");
             break;
         }
 
-        /* User types something */
-        if (FD_ISSET(STDIN_FILENO, &readfds))
+        /*
+         * Keyboard input
+         */
+        if (FD_ISSET(STDIN_FILENO,
+                     &readfds))
         {
-            memset(buffer, 0, sizeof(buffer));
+            memset(buffer,
+                   0,
+                   sizeof(buffer));
 
             if (fgets(buffer,
                       sizeof(buffer),
                       stdin) == NULL)
             {
+                printf("\nInput closed.\n");
                 break;
             }
 
-            if (!send_all(clientSocket,
-                          buffer,
-                          BUFFER_SIZE))
+            if (send(clientSocket,
+                     buffer,
+                     strlen(buffer),
+                     0) < 0)
             {
-                printf("Connection lost.\n");
+                perror("send");
                 break;
             }
-        }
 
-        /* Server sends output */
-        if (FD_ISSET(clientSocket, &readfds))
+                    }
+
+        /*
+         * Output received from server
+         */
+        if (FD_ISSET(clientSocket,
+                     &readfds))
         {
-            memset(buffer, 0, sizeof(buffer));
+            memset(buffer,
+                   0,
+                   sizeof(buffer));
 
-            if (!recv_all(clientSocket,
-                          buffer,
-                          BUFFER_SIZE))
+            bytesReceived =
+                recv(clientSocket,
+                     buffer,
+                     sizeof(buffer) - 1,
+                     0);
+
+            if (bytesReceived < 0)
+            {
+                if (errno == EINTR)
+                {
+                    continue;
+                }
+
+                perror("recv");
+                break;
+            }
+
+            if (bytesReceived == 0)
             {
                 printf("\nServer disconnected.\n");
                 break;
             }
+
+            buffer[bytesReceived] = '\0';
 
             printf("%s", buffer);
             fflush(stdout);
         }
     }
 
-    close(clientSocket);
+    /*
+     * Cleanup
+     */
+    if (close(clientSocket) < 0)
+    {
+        perror("close");
+    }
 
-    return 0;
+    return EXIT_SUCCESS;
 }
