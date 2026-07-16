@@ -759,18 +759,28 @@ void execute_pipeline(struct Command commands[], int start, int command_count)
 }
 
 /* run parsed commands */
-void execute_commands(struct Command commands[], int command_count, char prompt[], char history[][MAX_LINE], int history_count)
+void execute_commands(struct Command commands[],
+                      int command_count,
+                      char prompt[],
+                      char history[][MAX_LINE],
+                      int history_count)
 {
     for (int i = 0; i < command_count; i++)
     {
-        if (commands[i].suffix == '|' && i + 1 < command_count)
+        if (commands[i].suffix == '|' &&
+            i + 1 < command_count)
         {
             int end = i;
 
-            while (end < command_count - 1 && commands[end].suffix == '|')
+            while (end < command_count - 1 &&
+                   commands[end].suffix == '|')
             {
                 end++;
             }
+
+            /* flush shell output before creating pipeline processes */
+            fflush(stdout);
+            fflush(stderr);
 
             execute_pipeline(commands, i, command_count);
 
@@ -778,10 +788,20 @@ void execute_commands(struct Command commands[], int command_count, char prompt[
             continue;
         }
 
-        if (run_builtin(&commands[i], prompt, history, history_count))
+        if (run_builtin(&commands[i],
+                        prompt,
+                        history,
+                        history_count))
         {
+            /* send built-in output before running the next command */
+            fflush(stdout);
+            fflush(stderr);
             continue;
         }
+
+        /* flush any pending shell output before fork and exec */
+        fflush(stdout);
+        fflush(stderr);
 
         execute_command(&commands[i]);
     }
@@ -821,19 +841,40 @@ int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], in
     struct termios old_term;
     struct termios new_term;
 
-    tcgetattr(STDIN_FILENO, &old_term);
-    new_term = old_term;
+    int terminal_changed = 0;
 
-    new_term.c_lflag &= ~(ICANON | ECHO);
+    /*
+     * when the shell runs locally: stdin is a terminal and termios
+     * can be used for character-by-character input and arrow keys.
+     *
+     * when the shell runs through Part B: stdin is a TCP socket,
+     * so termios must not be applied.
+     */
+    if (isatty(STDIN_FILENO))
+    {
+        if (tcgetattr(STDIN_FILENO, &old_term) == -1)
+        {
+            perror("tcgetattr");
+            return 0;
+        }
 
-    tcsetattr(STDIN_FILENO, TCSANOW, &new_term);
+        new_term = old_term;
+        new_term.c_lflag &= ~(ICANON | ECHO);
+
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &new_term) == -1)
+        {
+            perror("tcsetattr");
+            return 0;
+        }
+
+        terminal_changed = 1;
+    }
 
     printf("%s> ", prompt);
     fflush(stdout);
 
     int index = 0;
     int ch;
-
     int history_index = history_count;
 
     while ((ch = getchar()) != '\n' && ch != EOF)
@@ -859,7 +900,6 @@ int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], in
                         fflush(stdout);
                     }
                 }
-
                 else if (ch2 == 'B')
                 {
                     if (history_index < history_count - 1)
@@ -913,8 +953,19 @@ int read_line(char line[], int size, char prompt[], char history[][MAX_LINE], in
     line[index] = '\0';
 
     printf("\n");
+    fflush(stdout);
 
-    tcsetattr(STDIN_FILENO, TCSANOW, &old_term);
+    /*
+     * only restore terminal settings if they were successfully changed
+     * in remote mode, stdin is a socket and no terminal settings exist
+     */
+    if (terminal_changed)
+    {
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &old_term) == -1)
+        {
+            perror("tcsetattr restore");
+        }
+    }
 
     return ch != EOF;
 }

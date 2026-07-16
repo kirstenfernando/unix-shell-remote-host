@@ -1,41 +1,31 @@
 # Compiled executable
 shell
+client
+server
+show
 
-# Object files
-*.o
-
-# Generated test/output files
-input.txt
-out.txt
-error.txt
-test.txt
-err.txt
-abc
-
-# Assignment test resources (provided by the lecturer)
-tests.zip
-tests.zip:Zone.Identifier
-test_resources/
-
-# Files extracted from tests.zip
+# Part A test files
 a
 ab
-abc
 abcx
 abcxy
-abcxyz*
+abcxyz
+abcxyz.*
 big.txt
 bigbig.txt
 foo
 m
-show
 show.c
 
-# macOS
-.DS_Store
+# Test resources
+test_resources/
+tests.zip
 
-# VS Code
-.vscode/
+# Part B test output
+remote.txt
+remote-error.txt
+PartB/remote.txt
+PartB/remote-error.txt
 
-# Vim
-*.swp
+# Windows metadata
+*:Zone.Identifier

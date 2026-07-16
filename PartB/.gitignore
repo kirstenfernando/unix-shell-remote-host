@@ -1,0 +1,7 @@
+# Compiled executables
+server
+client
+shell
+
+# Object files
+*.o

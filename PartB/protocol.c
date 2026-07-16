@@ -1,0 +1,86 @@
+#include <unistd.h>
+#include <errno.h>
+#include <sys/socket.h>
+
+#include "protocol.h"
+
+/* send all requested bytes*/
+int send_all(int socket,
+             const void *buffer,
+             size_t length)
+{
+    const char *ptr = (const char *)buffer;
+    size_t totalSent = 0;
+
+    while (totalSent < length)
+    {
+        ssize_t bytesSent =
+            send(socket,
+                 ptr + totalSent,
+                 length - totalSent,
+#ifdef MSG_NOSIGNAL
+                 MSG_NOSIGNAL
+#else
+                 0
+#endif
+            );
+
+        if (bytesSent < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+
+            return 0;
+        }
+
+        if (bytesSent == 0)
+        {
+            return 0;
+        }
+
+        totalSent += (size_t)bytesSent;
+    }
+
+    return 1;
+}
+
+/* receive all requested bytes */
+
+int recv_all(int socket,
+             void *buffer,
+             size_t length)
+{
+    char *ptr = (char *)buffer;
+    size_t totalReceived = 0;
+
+    while (totalReceived < length)
+    {
+        ssize_t bytesReceived =
+            recv(socket,
+                 ptr + totalReceived,
+                 length - totalReceived,
+                 0);
+
+        if (bytesReceived < 0)
+        {
+            if (errno == EINTR)
+            {
+                continue;
+            }
+
+            return 0;
+        }
+
+        /* connection closed */
+        if (bytesReceived == 0)
+        {
+            return 0;
+        }
+
+        totalReceived += (size_t)bytesReceived;
+    }
+
+    return 1;
+}
