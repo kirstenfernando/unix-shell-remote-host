@@ -1,22 +1,31 @@
 # Compiled executable
 shell
+client
+server
+show
 
-# Object files
-*.o
+# Part A test files
+a
+ab
+abcx
+abcxy
+abcxyz
+abcxyz.*
+big.txt
+bigbig.txt
+foo
+m
+show.c
 
-# Generated test/output files
-input.txt
-out.txt
-error.txt
-test.txt
-err.txt
-abc
+# Test resources
+test_resources/
+tests.zip
 
-# macOS
-.DS_Store
+# Part B test output
+remote.txt
+remote-error.txt
+PartB/remote.txt
+PartB/remote-error.txt
 
-# VS Code
-.vscode/
-
-# Vim
-*.swp
+# Windows metadata
+*:Zone.Identifier
