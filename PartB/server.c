@@ -15,10 +15,7 @@
 #include "protocol.h"
 #include "auth.h"
 
-/*----------------------------------------------------------
-    Validate Port Number
-----------------------------------------------------------*/
-
+/* validate port number */
 static int valid_port(const char *portString)
 {
     char *endptr;
@@ -39,17 +36,13 @@ static int valid_port(const char *portString)
     return 1;
 }
 
-/*----------------------------------------------------------
-    SIGCHLD Handler
-----------------------------------------------------------*/
-
+/* remove terminated child processes */
 static void sigchld_handler(int sig)
 {
     (void)sig;
 
     while (waitpid(-1, NULL, WNOHANG) > 0)
     {
-        /* Reap terminated child processes */
     }
 }
 
@@ -60,15 +53,7 @@ static void sigchld_handler(int sig)
     disconnects while data is being written.
 ----------------------------------------------------------*/
 
-static void sigpipe_handler(int sig)
-{
-    (void)sig;
-}
-
-/*----------------------------------------------------------
-    Main
-----------------------------------------------------------*/
-
+/* main */
 int main(int argc, char *argv[])
 {
     int serverSocket;
@@ -85,9 +70,7 @@ int main(int argc, char *argv[])
     struct sigaction sa;
     struct sigaction pipeAction;
 
-    /*------------------------------------------------------
-        Optional Port Argument
-    ------------------------------------------------------*/
+    /* Optional Port Argument */
 
     if (argc == 2)
     {
@@ -107,47 +90,32 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    /*------------------------------------------------------
-        Install SIGCHLD Handler
-    ------------------------------------------------------*/
-
+    /* handle terminated client processes */
     memset(&sa, 0, sizeof(sa));
 
     sa.sa_handler = sigchld_handler;
     sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
-
     sigemptyset(&sa.sa_mask);
 
-    if (sigaction(SIGCHLD,
-                  &sa,
-                  NULL) < 0)
+    if (sigaction(SIGCHLD, &sa, NULL) < 0)
     {
-        perror("sigaction");
+        perror("sigaction SIGCHLD");
         return EXIT_FAILURE;
     }
 
-    /*------------------------------------------------------
-        Ignore SIGPIPE
-    ------------------------------------------------------*/
-
+    /* prevent writes to closed sockets from terminating the server */
     memset(&pipeAction, 0, sizeof(pipeAction));
 
-    pipeAction.sa_handler = sigpipe_handler;
-
+    pipeAction.sa_handler = SIG_IGN;
     sigemptyset(&pipeAction.sa_mask);
 
-    if (sigaction(SIGPIPE,
-                  &pipeAction,
-                  NULL) < 0)
+    if (sigaction(SIGPIPE, &pipeAction, NULL) < 0)
     {
-        perror("sigaction");
+        perror("sigaction SIGPIPE");
         return EXIT_FAILURE;
     }
 
-    /*------------------------------------------------------
-        Create Socket
-    ------------------------------------------------------*/
-
+    /* create socket */
     serverSocket =
         socket(AF_INET,
                SOCK_STREAM,
@@ -161,9 +129,7 @@ int main(int argc, char *argv[])
 
     printf("Socket created successfully.\n");
 
-    /*------------------------------------------------------
-        Allow Immediate Reuse
-    ------------------------------------------------------*/
+    /* Allow Immediate Reuse */
 
     if (setsockopt(serverSocket,
                    SOL_SOCKET,
@@ -181,22 +147,14 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    /*------------------------------------------------------
-        Configure Address
-    ------------------------------------------------------*/
-
-    memset(&serverAddress,
-           0,
-           sizeof(serverAddress));
+    /* Configure Address */
+    memset(&serverAddress, 0, sizeof(serverAddress));
 
     serverAddress.sin_family = AF_INET;
     serverAddress.sin_addr.s_addr = INADDR_ANY;
     serverAddress.sin_port = htons(port);
 
-    /*------------------------------------------------------
-        Bind
-    ------------------------------------------------------*/
-
+    /* Bind */
     if (bind(serverSocket,
              (struct sockaddr *)&serverAddress,
              sizeof(serverAddress)) < 0)
@@ -272,16 +230,14 @@ int main(int argc, char *argv[])
         }
 
         /*
-         * Child process begins here...
+         * handle the client in the child process
          */
         if (pid == 0)
         {
-                        LoginRequest login;
+            LoginRequest login;
             char authReply[AUTH_RESPONSE_SIZE];
 
-            /*
-             * Child no longer needs the listening socket.
-             */
+            /* child does not accept new connections */
             if (close(serverSocket) < 0)
             {
                 perror("close");
@@ -290,28 +246,14 @@ int main(int argc, char *argv[])
 
             memset(&login, 0, sizeof(login));
 
-            /*
-             * Receive the fixed-length authentication request
-             * (exactly 100 bytes).
-             */
-            if (!recv_all(clientSocket,
-                          &login,
-                          LOGIN_REQUEST_SIZE))
+            /* receive the fixed-length authentication request */
+            if (!recv_all(clientSocket, &login, LOGIN_REQUEST_SIZE))
             {
-                fprintf(stderr,
-                        "Failed to receive login request.\n");
-
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                fprintf(stderr, "Failed to receive login request.\n");
+                close(clientSocket);
                 _exit(EXIT_FAILURE);
             }
 
-            /*
-             * Ensure both strings are always terminated.
-             */
             login.username[USERNAME_SIZE - 1] = '\0';
             login.password[PASSWORD_SIZE - 1] = '\0';
 
@@ -319,129 +261,69 @@ int main(int argc, char *argv[])
 
             memset(authReply, 0, sizeof(authReply));
 
-            /*
-             * Authenticate the user.
-             */
-            if (!authenticate(login.username,
-                              login.password))
+            if (!authenticate(login.username, login.password))
             {
                 strcpy(authReply, AUTH_FAILED);
-
                 if (!send_all(clientSocket,
                               authReply,
                               AUTH_RESPONSE_SIZE))
                 {
-                    if (close(clientSocket) < 0)
-                    {
-                        perror("close");
-                    }
-
+                    close(clientSocket);
                     _exit(EXIT_FAILURE);
                 }
 
                 printf("Authentication failed.\n");
 
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                close(clientSocket);
                 _exit(EXIT_SUCCESS);
             }
 
             strcpy(authReply, AUTH_SUCCESS);
 
-            if (!send_all(clientSocket,
-                          authReply,
-                          AUTH_RESPONSE_SIZE))
+            if (!send_all(clientSocket, authReply, AUTH_RESPONSE_SIZE))
             {
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                close(clientSocket);
                 _exit(EXIT_FAILURE);
             }
 
             printf("Authentication successful.\n");
+            fflush(stdout);
 
-            /*
-             * Redirect the standard streams to the
-             * connected client socket.
-             */
+            /* connect the shell's standard streams to the client */
             if (dup2(clientSocket, STDIN_FILENO) < 0)
             {
                 perror("dup2 stdin");
-
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                close(clientSocket);
                 _exit(EXIT_FAILURE);
             }
 
             if (dup2(clientSocket, STDOUT_FILENO) < 0)
             {
                 perror("dup2 stdout");
-
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                close(clientSocket);
                 _exit(EXIT_FAILURE);
             }
 
             if (dup2(clientSocket, STDERR_FILENO) < 0)
             {
                 perror("dup2 stderr");
-
-                if (close(clientSocket) < 0)
-                {
-                    perror("close");
-                }
-
+                close(clientSocket);
                 _exit(EXIT_FAILURE);
             }
 
-            /*
-             * Socket is no longer required after dup2().
-             */
+            /* standard streams now refer to the socket */
             if (close(clientSocket) < 0)
             {
                 perror("close");
                 _exit(EXIT_FAILURE);
             }
 
-            /*
-             * Launch the Part A shell.
-             *
-             * NOTE:
-             * The server must be started from the
-             * PartB directory because it uses:
-             *
-             *      ./shell
-             *      users.txt
-             */
-            execl("./shell",
-                  "shell",
-                  NULL);
-
-            /*
-             * execl() only returns if an error occurs.
-             */
+            execl("./shell", "shell", NULL);
             perror("execl");
-
             _exit(EXIT_FAILURE);
         }
 
-                /*
-         * Parent process
-         *
-         * Parent continues listening for additional
-         * client connections.
-         */
+         /* parent continues accepting clients */
         if (close(clientSocket) < 0)
         {
             perror("close");

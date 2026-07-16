@@ -4,16 +4,7 @@
 
 #include "protocol.h"
 
-/*----------------------------------------------------------
-    send_all()
-
-    Sends exactly "length" bytes.
-
-    Returns:
-        1  Success
-        0  Failure
-----------------------------------------------------------*/
-
+/* send all requested bytes*/
 int send_all(int socket,
              const void *buffer,
              size_t length)
@@ -55,15 +46,7 @@ int send_all(int socket,
     return 1;
 }
 
-/*----------------------------------------------------------
-    recv_all()
-
-    Receives exactly "length" bytes.
-
-    Returns:
-        1  Success
-        0  Failure or premature connection close
-----------------------------------------------------------*/
+/* receive all requested bytes */
 
 int recv_all(int socket,
              void *buffer,
@@ -90,10 +73,7 @@ int recv_all(int socket,
             return 0;
         }
 
-        /*
-         * Peer closed the connection before the
-         * complete message was received.
-         */
+        /* connection closed */
         if (bytesReceived == 0)
         {
             return 0;

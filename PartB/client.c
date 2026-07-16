@@ -3,6 +3,8 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
+#include <termios.h>
+#include <signal.h>
 
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -12,9 +14,7 @@
 
 #include "protocol.h"
 
-/*----------------------------------------------------------
-    Validate Port Number
-----------------------------------------------------------*/
+/* Validate Port Number */
 
 static int valid_port(const char *portString)
 {
@@ -36,9 +36,7 @@ static int valid_port(const char *portString)
     return 1;
 }
 
-/*----------------------------------------------------------
-    Usage
-----------------------------------------------------------*/
+/* Usage */
 
 static void usage(const char *program)
 {
@@ -47,14 +45,11 @@ static void usage(const char *program)
             program);
 }
 
-/*----------------------------------------------------------
-    Main
-----------------------------------------------------------*/
+/* Main */
 
 int main(int argc, char *argv[])
 {
     int clientSocket = -1;
-    int bytesReceived;
 
     char hostname[256];
     char portString[16];
@@ -70,10 +65,8 @@ int main(int argc, char *argv[])
 
     fd_set readfds;
 
-    /*----------------------------------------------------------
-        Process command line arguments
-    ----------------------------------------------------------*/
-
+    /* Process command line arguments */
+    /* use localhost and assigned port by default */
     strcpy(hostname, DEFAULT_SERVER_IP);
     snprintf(portString,
              sizeof(portString),
@@ -88,6 +81,7 @@ int main(int argc, char *argv[])
 
         hostname[sizeof(hostname) - 1] = '\0';
     }
+
     else if (argc == 3)
     {
         strncpy(hostname,
@@ -110,36 +104,38 @@ int main(int argc, char *argv[])
 
         portString[sizeof(portString) - 1] = '\0';
     }
+
     else if (argc > 3)
     {
         usage(argv[0]);
         return EXIT_FAILURE;
     }
 
-    /*----------------------------------------------------------
-        Resolve hostname
-    ----------------------------------------------------------*/
+    /* Resolve hostname */
 
     memset(&hints, 0, sizeof(hints));
 
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
 
-    if (getaddrinfo(hostname,
-                    portString,
-                    &hints,
-                    &result) != 0)
+    int addressResult;
+
+    addressResult = getaddrinfo(hostname,
+                                portString,
+                                &hints,
+                                &result);
+
+    if (addressResult != 0)
     {
         fprintf(stderr,
                 "Unable to resolve host: %s\n",
-                hostname);
+                gai_strerror(addressResult));
 
         return EXIT_FAILURE;
     }
 
-    for (rp = result;
-         rp != NULL;
-         rp = rp->ai_next)
+    /* try each resolved server address */
+    for (rp = result; rp != NULL; rp = rp->ai_next)
     {
         clientSocket =
             socket(rp->ai_family,
@@ -174,17 +170,27 @@ int main(int argc, char *argv[])
 
     printf("Connected to server.\n");
 
-    /*----------------------------------------------------------
-        Authentication
-    ----------------------------------------------------------*/
+    /* Authentication */
 
     memset(&login, 0, sizeof(login));
 
     printf("Username: ");
-    scanf("%49s", login.username);
+
+    if (scanf("%49s", login.username) != 1)
+    {
+        fprintf(stderr, "Unable to read username.\n");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
 
     printf("Password: ");
-    scanf("%49s", login.password);
+
+    if (scanf("%49s", login.password) != 1)
+    {
+        fprintf(stderr, "Unable to read password.\n");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
 
     getchar();
 
@@ -225,9 +231,66 @@ int main(int argc, char *argv[])
 
     printf("Authenticated.\n");
 
-        /*----------------------------------------------------------
-        Interactive Remote Shell
-    ----------------------------------------------------------*/
+     /*
+      * Ignore local terminal signals so the client is not terminated or suspended during the remote session.
+      * These signals are not forwarded to the remote shell.
+      */
+
+    struct sigaction ignoreAction;
+
+    sigemptyset(&ignoreAction.sa_mask);
+    ignoreAction.sa_flags = SA_RESTART;
+    ignoreAction.sa_handler = SIG_IGN;
+
+    if (sigaction(SIGINT, &ignoreAction, NULL) == -1)
+    {
+        perror("sigaction SIGINT");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
+
+    if (sigaction(SIGQUIT, &ignoreAction, NULL) == -1)
+    {
+        perror("sigaction SIGQUIT");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
+
+    if (sigaction(SIGTSTP, &ignoreAction, NULL) == -1)
+    {
+        perror("sigaction SIGTSTP");
+        close(clientSocket);
+        return EXIT_FAILURE;
+    }
+
+    /* Interactive Remote Shell */
+    struct termios oldTerm;
+    struct termios newTerm;
+
+    int terminalChanged = 0;
+
+    if (isatty(STDIN_FILENO))
+    {
+        if (tcgetattr(STDIN_FILENO, &oldTerm) == -1)
+        {
+            perror("tcgetattr");
+            close(clientSocket);
+            return EXIT_FAILURE;
+        }
+
+        /* disable line buffering and local terminal echo */
+        newTerm = oldTerm;
+        newTerm.c_lflag &= ~(ICANON | ECHO);
+
+        if (tcsetattr(STDIN_FILENO, TCSANOW, &newTerm) == -1)
+        {
+            perror("tcsetattr");
+            close(clientSocket);
+            return EXIT_FAILURE;
+        }
+
+        terminalChanged = 1;
+    }
 
     while (1)
     {
@@ -236,10 +299,17 @@ int main(int argc, char *argv[])
         FD_SET(STDIN_FILENO, &readfds);
         FD_SET(clientSocket, &readfds);
 
-        int maxfd =
-            (STDIN_FILENO > clientSocket)
-            ? STDIN_FILENO
-            : clientSocket;
+        int maxfd;
+
+        if (STDIN_FILENO > clientSocket)
+        {
+            maxfd = STDIN_FILENO;
+        }
+
+        else
+        {
+            maxfd = clientSocket;
+        }
 
         if (select(maxfd + 1,
                    &readfds,
@@ -256,94 +326,108 @@ int main(int argc, char *argv[])
             break;
         }
 
-        /*
-         * User typed a command.
-         */
+        /* send keyboard input to remote shell */
         if (FD_ISSET(STDIN_FILENO, &readfds))
         {
-            memset(buffer, 0, sizeof(buffer));
+            ssize_t bytesRead;
 
-            if (fgets(buffer,
-                      sizeof(buffer),
-                      stdin) == NULL)
+            do
             {
-                printf("\nInput closed.\n");
+                bytesRead =
+                    read(STDIN_FILENO,
+                         buffer,
+                         sizeof(buffer));
+            }
+            while (bytesRead < 0 && errno == EINTR);
+
+            if (bytesRead == 0)
+            {
                 break;
             }
 
-            /*
-             * Interactive shell traffic is variable-length,
-             * therefore send() is appropriate here.
-             */
-            if (send(clientSocket,
-                     buffer,
-                     strlen(buffer),
-#ifdef MSG_NOSIGNAL
-                     MSG_NOSIGNAL
-#else
-                     0
-#endif
-                    ) < 0)
+            if (bytesRead < 0)
             {
-                if (errno == EINTR)
-                {
-                    continue;
-                }
-
-                perror("send");
+                perror("read");
                 break;
             }
 
-            /*
-             * User requested to exit.
-             * Allow the server to close the connection.
-             */
-            if (strcmp(buffer, "exit\n") == 0)
+            if (!send_all(clientSocket,
+                          buffer,
+                          (size_t)bytesRead))
             {
-                continue;
+                fprintf(stderr,
+                        "Unable to send input to server.\n");
+                break;
             }
         }
 
-        /*
-         * Receive shell output.
-         */
+        /* display output received from remote shell */
         if (FD_ISSET(clientSocket, &readfds))
         {
-            memset(buffer, 0, sizeof(buffer));
+            ssize_t bytesReceived;
 
-            bytesReceived =
-                recv(clientSocket,
-                     buffer,
-                     sizeof(buffer) - 1,
-                     0);
+            do
+            {
+                bytesReceived =
+                recv(clientSocket, buffer, sizeof(buffer), 0);
+            }
+
+            while (bytesReceived < 0 && errno == EINTR);
 
             if (bytesReceived < 0)
             {
-                if (errno == EINTR)
-                {
-                    continue;
-                }
-
                 perror("recv");
                 break;
             }
 
             if (bytesReceived == 0)
             {
-                printf("\nServer disconnected.\n");
                 break;
             }
 
-            buffer[bytesReceived] = '\0';
+            ssize_t totalWritten = 0;
 
-            printf("%s", buffer);
-            fflush(stdout);
+            while (totalWritten < bytesReceived)
+            {
+                ssize_t bytesWritten =
+                    write(STDOUT_FILENO,
+                          buffer + totalWritten,
+                          (size_t)(bytesReceived -
+                               totalWritten));
+
+                if (bytesWritten < 0)
+                {
+                    if (errno == EINTR)
+                    {
+                        continue;
+                    }
+
+                    perror("write");
+                    totalWritten = -1;
+                    break;
+                }
+
+                totalWritten += bytesWritten;
+            }
+
+            if (totalWritten < 0)
+            {
+                break;
+            }
         }
     }
 
-    /*----------------------------------------------------------
-        Cleanup
-    ----------------------------------------------------------*/
+    /* Cleanup */
+    /* restore the original terminal settings */
+    if (terminalChanged)
+    {
+        if (tcsetattr(STDIN_FILENO,
+                      TCSANOW,
+                      &oldTerm) == -1)
+        {
+            perror("tcsetattr restore");
+        }
+    }
 
     if (close(clientSocket) < 0)
     {

@@ -3,88 +3,42 @@
 
 #include <stddef.h>
 
-/*----------------------------------------------------------
-    Default Network Configuration
-----------------------------------------------------------*/
-
-/*
- * Default localhost server.
- * The client may override both hostname and port
- * using command-line arguments.
- */
+/* default network settings */
 #define DEFAULT_SERVER_IP "127.0.0.1"
-
-
-#define DEFAULT_SERVER_PORT 334582
-
-
-/*----------------------------------------------------------
-    Authentication Protocol
-----------------------------------------------------------*/
+#define DEFAULT_SERVER_PORT 34582
 
 /*
- * Authentication Request
+ * Authentication request: exactly 100 bytes.
  *
- * Exactly 100 bytes
+ * Bytes 0-49:
+ * Username, null terminated if shorter and padded with zero bytes.
  *
- * Bytes 0-49
- * Username
- * - null terminated if shorter
- * - padded with zero bytes
- *
- * Bytes 50-99
- * Password
- * - null terminated if shorter
- * - padded with zero bytes
+ * Bytes 50-99:
+ * Password, null terminated if shorter and padded with zero bytes.
  */
-
 #define USERNAME_SIZE 50
 #define PASSWORD_SIZE 50
-
 #define LOGIN_REQUEST_SIZE (USERNAME_SIZE + PASSWORD_SIZE)
 
 /*
- * Authentication Response
- *
- * Exactly 8 bytes.
- *
- * "SUCCESS"
- * or
- * "FAILED"
- *
- * Remaining bytes are padded with '\0'.
+ * Authentication response: exactly 8 bytes.
+ * Contains "SUCCESS" or "FAILED" with remaining bytes padded by '\0'.
  */
-
 #define AUTH_RESPONSE_SIZE 8
-
 #define AUTH_SUCCESS "SUCCESS"
-#define AUTH_FAILED  "FAILED"
+#define AUTH_FAILED "FAILED"
 
-
-/*----------------------------------------------------------
-    Communication Buffers
-----------------------------------------------------------*/
-
+/* communication buffer */
 #define BUFFER_SIZE 1024
-#define OUTPUT_SIZE 4096
 
-
-/*----------------------------------------------------------
-    Login Structure
-----------------------------------------------------------*/
-
+/* login request */
 typedef struct
 {
     char username[USERNAME_SIZE];
     char password[PASSWORD_SIZE];
-
 } LoginRequest;
 
-
-/*----------------------------------------------------------
-    Reliable TCP Helpers
-----------------------------------------------------------*/
-
+/* reliable TCP transfer functions */
 int send_all(int socket,
              const void *buffer,
              size_t length);
