@@ -3,10 +3,10 @@
 #include <string.h>
 #include <unistd.h>
 #include <errno.h>
-#include <ctype.h>
 
 #include <arpa/inet.h>
 #include <netdb.h>
+
 #include <sys/socket.h>
 #include <sys/select.h>
 
@@ -37,7 +37,7 @@ static int valid_port(const char *portString)
 }
 
 /*----------------------------------------------------------
-    Print Usage
+    Usage
 ----------------------------------------------------------*/
 
 static void usage(const char *program)
@@ -53,7 +53,7 @@ static void usage(const char *program)
 
 int main(int argc, char *argv[])
 {
-    int clientSocket;
+    int clientSocket = -1;
     int bytesReceived;
 
     char hostname[256];
@@ -65,17 +65,20 @@ int main(int argc, char *argv[])
 
     LoginRequest login;
 
-    char authBuffer[BUFFER_SIZE];
+    char authBuffer[AUTH_RESPONSE_SIZE];
     char buffer[BUFFER_SIZE];
 
     fd_set readfds;
 
-    /*--------------------------------------------
-        Process Command-Line Arguments
-    --------------------------------------------*/
+    /*----------------------------------------------------------
+        Process command line arguments
+    ----------------------------------------------------------*/
 
     strcpy(hostname, DEFAULT_SERVER_IP);
-    sprintf(portString, "%d", DEFAULT_SERVER_PORT);
+    snprintf(portString,
+             sizeof(portString),
+             "%d",
+             DEFAULT_SERVER_PORT);
 
     if (argc == 2)
     {
@@ -113,9 +116,9 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    /*--------------------------------------------
-        Resolve Hostname
-    --------------------------------------------*/
+    /*----------------------------------------------------------
+        Resolve hostname
+    ----------------------------------------------------------*/
 
     memset(&hints, 0, sizeof(hints));
 
@@ -133,8 +136,6 @@ int main(int argc, char *argv[])
 
         return EXIT_FAILURE;
     }
-
-    clientSocket = -1;
 
     for (rp = result;
          rp != NULL;
@@ -173,9 +174,9 @@ int main(int argc, char *argv[])
 
     printf("Connected to server.\n");
 
-        /*--------------------------------------------
+    /*----------------------------------------------------------
         Authentication
-    --------------------------------------------*/
+    ----------------------------------------------------------*/
 
     memset(&login, 0, sizeof(login));
 
@@ -185,12 +186,8 @@ int main(int argc, char *argv[])
     printf("Password: ");
     scanf("%49s", login.password);
 
-    getchar();      /* Remove newline */
+    getchar();
 
-    /*
-     * Send fixed-length authentication request
-     * (exactly 100 bytes)
-     */
     if (!send_all(clientSocket,
                   &login,
                   sizeof(login)))
@@ -202,15 +199,11 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    /*
-     * Receive fixed-length authentication response.
-     * The server sends BUFFER_SIZE bytes.
-     */
     memset(authBuffer, 0, sizeof(authBuffer));
 
     if (!recv_all(clientSocket,
                   authBuffer,
-                  BUFFER_SIZE))
+                  AUTH_RESPONSE_SIZE))
     {
         fprintf(stderr,
                 "Server disconnected during authentication.\n");
@@ -221,7 +214,8 @@ int main(int argc, char *argv[])
 
     printf("%s\n", authBuffer);
 
-    if (strcmp(authBuffer, AUTH_SUCCESS) != 0)
+    if (strcmp(authBuffer,
+               AUTH_SUCCESS) != 0)
     {
         printf("Authentication failed.\n");
 
@@ -231,19 +225,16 @@ int main(int argc, char *argv[])
 
     printf("Authenticated.\n");
 
-    /*--------------------------------------------
+        /*----------------------------------------------------------
         Interactive Remote Shell
-    --------------------------------------------*/
+    ----------------------------------------------------------*/
 
     while (1)
     {
         FD_ZERO(&readfds);
 
-        FD_SET(STDIN_FILENO,
-               &readfds);
-
-        FD_SET(clientSocket,
-               &readfds);
+        FD_SET(STDIN_FILENO, &readfds);
+        FD_SET(clientSocket, &readfds);
 
         int maxfd =
             (STDIN_FILENO > clientSocket)
@@ -266,14 +257,11 @@ int main(int argc, char *argv[])
         }
 
         /*
-         * Keyboard input
+         * User typed a command.
          */
-        if (FD_ISSET(STDIN_FILENO,
-                     &readfds))
+        if (FD_ISSET(STDIN_FILENO, &readfds))
         {
-            memset(buffer,
-                   0,
-                   sizeof(buffer));
+            memset(buffer, 0, sizeof(buffer));
 
             if (fgets(buffer,
                       sizeof(buffer),
@@ -283,26 +271,45 @@ int main(int argc, char *argv[])
                 break;
             }
 
+            /*
+             * Interactive shell traffic is variable-length,
+             * therefore send() is appropriate here.
+             */
             if (send(clientSocket,
                      buffer,
                      strlen(buffer),
-                     0) < 0)
+#ifdef MSG_NOSIGNAL
+                     MSG_NOSIGNAL
+#else
+                     0
+#endif
+                    ) < 0)
             {
+                if (errno == EINTR)
+                {
+                    continue;
+                }
+
                 perror("send");
                 break;
             }
 
-                    }
+            /*
+             * User requested to exit.
+             * Allow the server to close the connection.
+             */
+            if (strcmp(buffer, "exit\n") == 0)
+            {
+                continue;
+            }
+        }
 
         /*
-         * Output received from server
+         * Receive shell output.
          */
-        if (FD_ISSET(clientSocket,
-                     &readfds))
+        if (FD_ISSET(clientSocket, &readfds))
         {
-            memset(buffer,
-                   0,
-                   sizeof(buffer));
+            memset(buffer, 0, sizeof(buffer));
 
             bytesReceived =
                 recv(clientSocket,
@@ -334,9 +341,10 @@ int main(int argc, char *argv[])
         }
     }
 
-    /*
-     * Cleanup
-     */
+    /*----------------------------------------------------------
+        Cleanup
+    ----------------------------------------------------------*/
+
     if (close(clientSocket) < 0)
     {
         perror("close");
