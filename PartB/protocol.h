@@ -7,61 +7,66 @@
     Default Network Configuration
 ----------------------------------------------------------*/
 
-/* Default server used for localhost testing */
-#define DEFAULT_SERVER_IP    "127.0.0.1"
-
 /*
- * Replace XXXXX with the first five digits of your
- * Murdoch student ID.
+ * Default localhost server.
+ * The client may override both hostname and port
+ * using command-line arguments.
  */
-#define DEFAULT_SERVER_PORT  5000
+#define DEFAULT_SERVER_IP "127.0.0.1"
+
+
+#define DEFAULT_SERVER_PORT 334582
 
 
 /*----------------------------------------------------------
-    Authentication Message Format
+    Authentication Protocol
 ----------------------------------------------------------*/
 
 /*
  * Authentication Request
  *
- * Total Size : 100 bytes
+ * Exactly 100 bytes
  *
- * Bytes 0 - 49
+ * Bytes 0-49
  * Username
+ * - null terminated if shorter
+ * - padded with zero bytes
  *
- * Bytes 50 - 99
+ * Bytes 50-99
  * Password
+ * - null terminated if shorter
+ * - padded with zero bytes
  */
 
-#define USERNAME_SIZE        50
-#define PASSWORD_SIZE        50
+#define USERNAME_SIZE 50
+#define PASSWORD_SIZE 50
 
-#define LOGIN_REQUEST_SIZE \
-        (USERNAME_SIZE + PASSWORD_SIZE)
+#define LOGIN_REQUEST_SIZE (USERNAME_SIZE + PASSWORD_SIZE)
+
+/*
+ * Authentication Response
+ *
+ * Exactly 8 bytes.
+ *
+ * "SUCCESS"
+ * or
+ * "FAILED"
+ *
+ * Remaining bytes are padded with '\0'.
+ */
+
+#define AUTH_RESPONSE_SIZE 8
+
+#define AUTH_SUCCESS "SUCCESS"
+#define AUTH_FAILED  "FAILED"
 
 
 /*----------------------------------------------------------
     Communication Buffers
 ----------------------------------------------------------*/
 
-/* Fixed network transfer size */
-#define BUFFER_SIZE          1024
-
-/* Maximum shell output buffer */
-#define OUTPUT_SIZE          4096
-
-
-/*----------------------------------------------------------
-    Authentication Responses
-----------------------------------------------------------*/
-
-/*
- * Fixed-length authentication messages.
- * These are always transmitted using BUFFER_SIZE bytes
- * to keep the protocol consistent.
- */
-#define AUTH_SUCCESS "SUCCESS"
-#define AUTH_FAILED  "FAILED"
+#define BUFFER_SIZE 1024
+#define OUTPUT_SIZE 4096
 
 
 /*----------------------------------------------------------
@@ -77,28 +82,13 @@ typedef struct
 
 
 /*----------------------------------------------------------
-    Reliable TCP Helper Functions
+    Reliable TCP Helpers
 ----------------------------------------------------------*/
 
-/*
- * Sends exactly length bytes.
- *
- * Returns:
- *      1  Success
- *      0  Failure / connection closed
- */
 int send_all(int socket,
              const void *buffer,
              size_t length);
 
-
-/*
- * Receives exactly length bytes.
- *
- * Returns:
- *      1  Success
- *      0  Failure / connection closed
- */
 int recv_all(int socket,
              void *buffer,
              size_t length);
